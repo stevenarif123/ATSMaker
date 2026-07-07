@@ -21,6 +21,11 @@ self.addEventListener('install', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   
+  // Skip external requests (third-party APIs, CDNs, Firestore, etc.)
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+  
   // Skip internal Next.js requests, HMR, and development endpoints
   if (
     url.pathname.startsWith('/_next') ||
