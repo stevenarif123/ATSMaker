@@ -1,4 +1,4 @@
-﻿import jsPDF from 'jspdf';
+import jsPDF from 'jspdf';
 import { normalizeText, generateFilename } from './templateMetadata.js';
 import { TEMPLATE_CONFIGS } from './templateConfig';
 import { trackAction, ACTIONS } from './analytics';
@@ -27,6 +27,7 @@ const getTemplateConfig = (templateId) => {
     sectionStyle: template.sectionStyle,
     bulletStyle: template.bulletStyle,
     nameSize: parseInt(template.nameSize) || 22,
+    fontFamily: template.fontFamily || 'times',
     sectionTitleSize: parseInt(template.sectionTitleSize) || 11,
     borderWidth: parseFloat(template.borderWidth) || 1,
     border: hexToRgb(template.border || '#cccccc'),
@@ -130,7 +131,7 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
   };
   
   const drawSidebarSectionTitle = (title, x) => {
-    pdf.setFont('times', 'bold');
+    pdf.setFont(config.fontFamily, 'bold');
     pdf.setFontSize(9);
     pdf.setTextColor(...config.accent);
     pdf.text(title.toUpperCase(), x, sidebarY);
@@ -140,7 +141,7 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
   const drawMainSectionTitle = (title, x) => {
     checkMainPageOverflow(40);
     
-    pdf.setFont('times', 'bold');
+    pdf.setFont(config.fontFamily, 'bold');
     pdf.setFontSize(10);
     
     if (config.sectionStyle === 'colorbar') {
@@ -158,7 +159,7 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
   // ===== SIDEBAR CONTENT =====
   
   // Name
-  pdf.setFont('times', 'bold');
+  pdf.setFont(config.fontFamily, 'bold');
   pdf.setFontSize(16);
   pdf.setTextColor(...config.accent);
   const nameLines = wrapText(personalInfo.fullName || 'Your Name', sidebarWidth - padding * 2, 16);
@@ -169,7 +170,7 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
   sidebarY += 8;
   
   // Contact Info
-  pdf.setFont('times', 'normal');
+  pdf.setFont(config.fontFamily, 'normal');
   pdf.setFontSize(8);
   pdf.setTextColor(...config.textMuted);
   
@@ -200,7 +201,7 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
   // Skills in sidebar
   if (skills && skills.length > 0) {
     drawSidebarSectionTitle('Skills', padding);
-    pdf.setFont('times', 'normal');
+    pdf.setFont(config.fontFamily, 'normal');
     pdf.setFontSize(8);
     pdf.setTextColor(...config.text);
     skills.forEach(skill => {
@@ -216,7 +217,7 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
   // Languages in sidebar
   if (languages && languages.length > 0) {
     drawSidebarSectionTitle('Languages', padding);
-    pdf.setFont('times', 'normal');
+    pdf.setFont(config.fontFamily, 'normal');
     pdf.setFontSize(8);
     pdf.setTextColor(...config.text);
     languages.forEach(lang => {
@@ -234,7 +235,7 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
   // Summary
   if (personalInfo.summary) {
     drawMainSectionTitle('Professional Summary', mainX);
-    pdf.setFont('times', 'normal');
+    pdf.setFont(config.fontFamily, 'normal');
     pdf.setFontSize(9);
     pdf.setTextColor(...config.text);
     const summaryLines = wrapText(normalizeText(personalInfo.summary), mainContentWidth, 9);
@@ -254,13 +255,13 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
       checkMainPageOverflow(25);
       
       // Position and dates
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(9);
       pdf.setTextColor(...config.textDark);
       pdf.text(exp.position || '', mainX, mainY);
       
       const dateText = `${exp.startDate || ''} - ${exp.current ? 'Present' : exp.endDate || ''}`;
-      pdf.setFont('times', 'normal');
+      pdf.setFont(config.fontFamily, 'normal');
       pdf.setTextColor(...config.textLight);
       const dateWidth = pdf.getTextWidth(dateText);
       pdf.text(dateText, sidebarWidth + mainWidth - padding - dateWidth, mainY);
@@ -268,7 +269,7 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
       
       // Company
       checkMainPageOverflow(11);
-      pdf.setFont('times', 'italic');
+      pdf.setFont(config.fontFamily, 'italic');
       pdf.setFontSize(9);
       pdf.setTextColor(...config.textMuted);
       pdf.text(`${exp.company || ''}${exp.location ? ', ' + exp.location : ''}`, mainX, mainY);
@@ -276,7 +277,7 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
       
       // Bullets
       if (exp.bullets && exp.bullets.length > 0) {
-        pdf.setFont('times', 'normal');
+        pdf.setFont(config.fontFamily, 'normal');
         pdf.setFontSize(9);
         pdf.setTextColor(...config.text);
         exp.bullets.forEach(bullet => {
@@ -304,20 +305,20 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
     education.forEach((edu, idx) => {
       checkMainPageOverflow(25);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(9);
       pdf.setTextColor(...config.textDark);
       pdf.text(edu.degree || '', mainX, mainY);
       
       const dateText = `${edu.startDate || ''} - ${edu.endDate || ''}`;
-      pdf.setFont('times', 'normal');
+      pdf.setFont(config.fontFamily, 'normal');
       pdf.setTextColor(...config.textLight);
       const dateWidth = pdf.getTextWidth(dateText);
       pdf.text(dateText, sidebarWidth + mainWidth - padding - dateWidth, mainY);
       mainY += 11;
       
       checkMainPageOverflow(13);
-      pdf.setFont('times', 'normal');
+      pdf.setFont(config.fontFamily, 'normal');
       pdf.setFontSize(9);
       pdf.setTextColor(...config.textMuted);
       let schoolText = edu.school || '';
@@ -335,14 +336,14 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
     projects.forEach((project, idx) => {
       checkMainPageOverflow(22);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(9);
       pdf.setTextColor(...config.textDark);
       pdf.text(project.name || '', mainX, mainY);
       mainY += 11;
       
       if (project.description) {
-        pdf.setFont('times', 'normal');
+        pdf.setFont(config.fontFamily, 'normal');
         pdf.setFontSize(9);
         pdf.setTextColor(...config.text);
         const descLines = wrapText(normalizeText(project.description), mainContentWidth, 9);
@@ -398,7 +399,7 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
   };
   
   const drawLeftSectionTitle = (title) => {
-    pdf.setFont('times', 'bold');
+    pdf.setFont(config.fontFamily, 'bold');
     pdf.setFontSize(9);
     if (config.sectionStyle === 'colorbar') {
       pdf.setFillColor(...config.accent);
@@ -415,7 +416,7 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
   const drawRightSectionTitle = (title) => {
     checkRightPageOverflow(40);
     
-    pdf.setFont('times', 'bold');
+    pdf.setFont(config.fontFamily, 'bold');
     pdf.setFontSize(10);
     if (config.sectionStyle === 'colorbar') {
       pdf.setFillColor(...config.accent);
@@ -433,7 +434,7 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
   const leftContentWidth = leftWidth - padding * 2;
   
   // Name
-  pdf.setFont('times', 'bold');
+  pdf.setFont(config.fontFamily, 'bold');
   pdf.setFontSize(14);
   pdf.setTextColor(...config.textDark);
   const nameLines = wrapText(personalInfo.fullName || 'Your Name', leftContentWidth, 14);
@@ -444,7 +445,7 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
   leftY += 6;
   
   // Contact Info
-  pdf.setFont('times', 'normal');
+  pdf.setFont(config.fontFamily, 'normal');
   pdf.setFontSize(8);
   pdf.setTextColor(...config.textMuted);
   
@@ -465,7 +466,7 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
   // Skills
   if (skills && skills.length > 0) {
     drawLeftSectionTitle('Skills');
-    pdf.setFont('times', 'normal');
+    pdf.setFont(config.fontFamily, 'normal');
     pdf.setFontSize(8);
     pdf.setTextColor(...config.text);
     skills.forEach(skill => {
@@ -481,7 +482,7 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
   // Languages
   if (languages && languages.length > 0) {
     drawLeftSectionTitle('Languages');
-    pdf.setFont('times', 'normal');
+    pdf.setFont(config.fontFamily, 'normal');
     pdf.setFontSize(8);
     pdf.setTextColor(...config.text);
     languages.forEach(lang => {
@@ -495,7 +496,7 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
   // Summary in left column
   if (personalInfo.summary) {
     drawLeftSectionTitle('Summary');
-    pdf.setFont('times', 'normal');
+    pdf.setFont(config.fontFamily, 'normal');
     pdf.setFontSize(8);
     pdf.setTextColor(...config.text);
     const summaryLines = wrapText(normalizeText(personalInfo.summary), leftContentWidth, 8);
@@ -515,28 +516,28 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
     experience.forEach((exp, idx) => {
       checkRightPageOverflow(35);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(9);
       pdf.setTextColor(...config.textDark);
       pdf.text(exp.position || '', rightX, rightY);
       rightY += 11;
       
       checkRightPageOverflow(10);
-      pdf.setFont('times', 'italic');
+      pdf.setFont(config.fontFamily, 'italic');
       pdf.setFontSize(8);
       pdf.setTextColor(...config.textMuted);
       pdf.text(`${exp.company || ''} ${exp.location ? '• ' + exp.location : ''}`, rightX, rightY);
       rightY += 10;
       
       checkRightPageOverflow(11);
-      pdf.setFont('times', 'normal');
+      pdf.setFont(config.fontFamily, 'normal');
       pdf.setFontSize(8);
       pdf.setTextColor(...config.textLight);
       pdf.text(`${exp.startDate || ''} - ${exp.current ? 'Present' : exp.endDate || ''}`, rightX, rightY);
       rightY += 11;
       
       if (exp.bullets && exp.bullets.length > 0) {
-        pdf.setFont('times', 'normal');
+        pdf.setFont(config.fontFamily, 'normal');
         pdf.setFontSize(8);
         pdf.setTextColor(...config.text);
         exp.bullets.forEach(bullet => {
@@ -562,21 +563,21 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
     education.forEach((edu, idx) => {
       checkRightPageOverflow(25);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(9);
       pdf.setTextColor(...config.textDark);
       pdf.text(edu.degree || '', rightX, rightY);
       rightY += 11;
       
       checkRightPageOverflow(10);
-      pdf.setFont('times', 'normal');
+      pdf.setFont(config.fontFamily, 'normal');
       pdf.setFontSize(8);
       pdf.setTextColor(...config.textMuted);
       pdf.text(`${edu.school || ''} ${edu.location ? '• ' + edu.location : ''}`, rightX, rightY);
       rightY += 10;
       
       checkRightPageOverflow(10);
-      pdf.setFont('times', 'normal');
+      pdf.setFont(config.fontFamily, 'normal');
       pdf.setFontSize(8);
       pdf.setTextColor(...config.textLight);
       pdf.text(`${edu.startDate || ''} - ${edu.endDate || ''}`, rightX, rightY);
@@ -591,14 +592,14 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
     projects.forEach((project, idx) => {
       checkRightPageOverflow(22);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(9);
       pdf.setTextColor(...config.textDark);
       pdf.text(project.name || '', rightX, rightY);
       rightY += 11;
       
       if (project.description) {
-        pdf.setFont('times', 'normal');
+        pdf.setFont(config.fontFamily, 'normal');
         pdf.setFontSize(8);
         pdf.setTextColor(...config.text);
         const descLines = wrapText(normalizeText(project.description), rightContentWidth, 8);
@@ -647,7 +648,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
       checkNewPage(40);
       
       const titleFontSize = config.sectionTitleSize || 11;
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(titleFontSize);
       
       switch (config.sectionStyle) {
@@ -687,7 +688,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
 
     // ============ HEADER ============
     // Name
-    pdf.setFont('times', 'bold');
+    pdf.setFont(config.fontFamily, 'bold');
     pdf.setFontSize(config.headerAlign === 'left' ? 24 : 20);
     pdf.setTextColor(...config.textDark);
     const nameX = config.headerAlign === 'left' ? marginLeft : pageWidth / 2;
@@ -696,7 +697,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
     y += config.headerAlign === 'left' ? 28 : 24;
 
     // Contact Info Line
-    pdf.setFont('times', 'normal');
+    pdf.setFont(config.fontFamily, 'normal');
     pdf.setFontSize(10);
     pdf.setTextColor(...config.textMuted);
     
@@ -772,13 +773,13 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
     if (personalInfo.summary) {
       checkNewPage(60);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(11);
       pdf.setTextColor(...(template === 'modern' ? config.accent : config.textDark));
       pdf.text('PROFESSIONAL SUMMARY', marginLeft, y);
       y += 14;
       
-      pdf.setFont('times', 'normal');
+      pdf.setFont(config.fontFamily, 'normal');
       pdf.setFontSize(10);
       pdf.setTextColor(...config.text);
       const summaryLines = wrapText(normalizeText(personalInfo.summary), contentWidth, 10);
@@ -794,7 +795,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
     if (experience && experience.length > 0) {
       checkNewPage(60);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(11);
       pdf.setTextColor(...(template === 'modern' ? config.accent : config.textDark));
       pdf.text('PROFESSIONAL EXPERIENCE', marginLeft, y);
@@ -804,18 +805,18 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
         checkNewPage(50);
         
         // Job Title and Date on same line
-        pdf.setFont('times', 'bold');
+        pdf.setFont(config.fontFamily, 'bold');
         pdf.setFontSize(10);
         pdf.setTextColor(...config.textDark);
         pdf.text(exp.position || '', marginLeft, y);
         
         const dateText = `${exp.startDate || ''} â€“ ${exp.current ? 'Present' : exp.endDate || ''}`;
-        pdf.setFont('times', 'normal');
+        pdf.setFont(config.fontFamily, 'normal');
         pdf.text(dateText, pageWidth - marginRight, y, { align: 'right' });
         y += 12;
         
         // Company and Location
-        pdf.setFont('times', 'italic');
+        pdf.setFont(config.fontFamily, 'italic');
         pdf.setFontSize(10);
         pdf.setTextColor(...config.textMuted);
         const companyLocation = [exp.company, exp.location].filter(Boolean).join(', ');
@@ -824,7 +825,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
         
         // Bullet points
         if (exp.bullets && exp.bullets.length > 0) {
-          pdf.setFont('times', 'normal');
+          pdf.setFont(config.fontFamily, 'normal');
           pdf.setFontSize(10);
           pdf.setTextColor(...config.text);
           exp.bullets.forEach(bullet => {
@@ -855,7 +856,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
     if (education && education.length > 0) {
       checkNewPage(50);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(11);
       pdf.setTextColor(...(template === 'modern' ? config.accent : config.textDark));
       pdf.text('EDUCATION', marginLeft, y);
@@ -865,18 +866,18 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
         checkNewPage(30);
         
         // Degree and Date
-        pdf.setFont('times', 'bold');
+        pdf.setFont(config.fontFamily, 'bold');
         pdf.setFontSize(10);
         pdf.setTextColor(...config.textDark);
         pdf.text(edu.degree || '', marginLeft, y);
         
         const eduDateText = `${edu.startDate || ''} â€“ ${edu.endDate || ''}`;
-        pdf.setFont('times', 'normal');
+        pdf.setFont(config.fontFamily, 'normal');
         pdf.text(eduDateText, pageWidth - marginRight, y, { align: 'right' });
         y += 12;
         
         // School, Location, GPA
-        pdf.setFont('times', 'normal');
+        pdf.setFont(config.fontFamily, 'normal');
         pdf.setFontSize(10);
         pdf.setTextColor(...config.textMuted);
         let schoolInfo = [edu.school, edu.location].filter(Boolean).join(', ');
@@ -893,13 +894,13 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
     if (skills && skills.length > 0) {
       checkNewPage(40);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(11);
       pdf.setTextColor(...(template === 'modern' ? config.accent : config.textDark));
       pdf.text('SKILLS', marginLeft, y);
       y += 14;
       
-      pdf.setFont('times', 'normal');
+      pdf.setFont(config.fontFamily, 'normal');
       pdf.setFontSize(10);
       pdf.setTextColor(...config.text);
       
@@ -917,7 +918,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
     if (projects && projects.length > 0) {
       checkNewPage(50);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(11);
       pdf.setTextColor(...(template === 'modern' ? config.accent : config.textDark));
       pdf.text('PROJECTS', marginLeft, y);
@@ -927,7 +928,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
         checkNewPage(40);
         
         // Project Name
-        pdf.setFont('times', 'bold');
+        pdf.setFont(config.fontFamily, 'bold');
         pdf.setFontSize(10);
         pdf.setTextColor(...config.textDark);
         pdf.text(project.name || '', marginLeft, y);
@@ -935,7 +936,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
         // Project URL as clickable link
         if (project.url) {
           const nameWidth = pdf.getTextWidth(project.name + '  ');
-          pdf.setFont('times', 'normal');
+          pdf.setFont(config.fontFamily, 'normal');
           pdf.setTextColor(...config.accent);
           const projectUrl = project.url.startsWith('http') ? project.url : `https://${project.url}`;
           pdf.textWithLink(project.url, marginLeft + nameWidth, y, { url: projectUrl });
@@ -944,7 +945,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
         
         // Description
         if (project.description) {
-          pdf.setFont('times', 'normal');
+          pdf.setFont(config.fontFamily, 'normal');
           pdf.setFontSize(10);
           pdf.setTextColor(...config.text);
           const descLines = wrapText(normalizeText(project.description), contentWidth, 10);
@@ -957,7 +958,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
         
         // Technologies
         if (project.technologies && project.technologies.length > 0) {
-          pdf.setFont('times', 'italic');
+          pdf.setFont(config.fontFamily, 'italic');
           pdf.setFontSize(9);
           pdf.setTextColor(...config.textMuted);
           const techText = 'Technologies: ' + project.technologies.join(', ');
@@ -978,7 +979,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
     if (certifications && certifications.length > 0) {
       checkNewPage(40);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(11);
       pdf.setTextColor(...(template === 'modern' ? config.accent : config.textDark));
       pdf.text('CERTIFICATIONS', marginLeft, y);
@@ -987,19 +988,19 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
       certifications.forEach((cert, certIndex) => {
         checkNewPage(25);
         
-        pdf.setFont('times', 'bold');
+        pdf.setFont(config.fontFamily, 'bold');
         pdf.setFontSize(10);
         pdf.setTextColor(...config.textDark);
         pdf.text(cert.name || '', marginLeft, y);
         
         if (cert.date) {
-          pdf.setFont('times', 'normal');
+          pdf.setFont(config.fontFamily, 'normal');
           pdf.text(cert.date, pageWidth - marginRight, y, { align: 'right' });
         }
         y += 12;
         
         if (cert.issuer) {
-          pdf.setFont('times', 'normal');
+          pdf.setFont(config.fontFamily, 'normal');
           pdf.setFontSize(9);
           pdf.setTextColor(...config.textMuted);
           pdf.text(cert.issuer, marginLeft, y);
@@ -1007,7 +1008,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
         }
         
         if (cert.url) {
-          pdf.setFont('times', 'normal');
+          pdf.setFont(config.fontFamily, 'normal');
           pdf.setFontSize(9);
           pdf.setTextColor(...config.accent);
           const certUrl = cert.url.startsWith('http') ? cert.url : `https://${cert.url}`;
@@ -1024,13 +1025,13 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
     if (languages && languages.length > 0) {
       checkNewPage(40);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(11);
       pdf.setTextColor(...(template === 'modern' ? config.accent : config.textDark));
       pdf.text('LANGUAGES', marginLeft, y);
       y += 14;
       
-      pdf.setFont('times', 'normal');
+      pdf.setFont(config.fontFamily, 'normal');
       pdf.setFontSize(10);
       pdf.setTextColor(...config.text);
       
@@ -1048,7 +1049,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
     if (links && links.length > 0) {
       checkNewPage(40);
       
-      pdf.setFont('times', 'bold');
+      pdf.setFont(config.fontFamily, 'bold');
       pdf.setFontSize(11);
       pdf.setTextColor(...(template === 'modern' ? config.accent : config.textDark));
       pdf.text('LINKS', marginLeft, y);
@@ -1057,14 +1058,14 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
       links.forEach((link, linkIndex) => {
         checkNewPage(15);
         
-        pdf.setFont('times', 'bold');
+        pdf.setFont(config.fontFamily, 'bold');
         pdf.setFontSize(10);
         pdf.setTextColor(...config.textDark);
         const labelText = link.label + ': ';
         pdf.text(labelText, marginLeft, y);
         
         const labelWidth = pdf.getTextWidth(labelText);
-        pdf.setFont('times', 'normal');
+        pdf.setFont(config.fontFamily, 'normal');
         pdf.setTextColor(...config.accent);
         const linkUrl = link.url.startsWith('http') ? link.url : `https://${link.url}`;
         pdf.textWithLink(link.url, marginLeft + labelWidth, y, { url: linkUrl });
@@ -1078,14 +1079,14 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
       customSections.forEach(section => {
         checkNewPage(40);
         
-        pdf.setFont('times', 'bold');
+        pdf.setFont(config.fontFamily, 'bold');
         pdf.setFontSize(11);
         pdf.setTextColor(...(template === 'modern' ? config.accent : config.textDark));
         pdf.text((section.title || 'ADDITIONAL').toUpperCase(), marginLeft, y);
         y += 14;
         
         if (section.content) {
-          pdf.setFont('times', 'normal');
+          pdf.setFont(config.fontFamily, 'normal');
           pdf.setFontSize(10);
           pdf.setTextColor(...config.text);
           const contentLines = wrapText(normalizeText(section.content), contentWidth, 10);
@@ -1097,7 +1098,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
         }
         
         if (section.items && section.items.length > 0) {
-          pdf.setFont('times', 'normal');
+          pdf.setFont(config.fontFamily, 'normal');
           pdf.setFontSize(10);
           pdf.setTextColor(...config.text);
           section.items.forEach(item => {
