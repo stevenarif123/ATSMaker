@@ -465,7 +465,7 @@ export default function Builder() {
         <div className="flex flex-col lg:flex-row gap-6">
           {/* Editor Panel */}
           <div className={`flex-1 min-w-0 ${showPreview ? 'hidden lg:block' : 'block'}`}>
-            <div className="card">
+            <div className="glass-card rounded-2xl border border-slate-200/50 shadow-md">
               {/* Tabs */}
               <div className="border-b border-slate-200/50 px-4 pt-4">
                 <div className="flex gap-1 overflow-x-auto pb-px custom-scrollbar">
@@ -473,10 +473,10 @@ export default function Builder() {
                     <button
                       key={tab.id}
                       onClick={() => setActiveTab(tab.id)}
-                      className={`flex items-center gap-2 px-3 py-2.5 text-sm font-medium whitespace-nowrap rounded-t-lg transition-all duration-200 border-b-2 -mb-px ${
+                      className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold whitespace-nowrap rounded-t-xl transition-all duration-200 border-b-2 -mb-px ${
                         activeTab === tab.id 
-                          ? 'text-blue-600 border-blue-600 bg-blue-50/50' 
-                          : 'text-slate-600 border-transparent hover:text-slate-900 hover:bg-slate-50'
+                          ? 'text-blue-600 border-blue-600 bg-gradient-to-b from-white/0 to-blue-500/5' 
+                          : 'text-slate-500 border-transparent hover:text-slate-900 hover:bg-slate-100/50'
                       }`}
                     >
                       {tab.icon}
@@ -541,13 +541,13 @@ export default function Builder() {
 
            {/* Preview Panel */}
           <div className={`lg:w-[45%] flex-shrink-0 ${showPreview ? 'block' : 'hidden lg:block'}`}>
-            <div className="card sticky top-20">
-              <div className="px-4 py-3 border-b border-slate-200/50 flex items-center justify-between gap-3">
-                <h2 className="font-semibold text-slate-900">Live Preview</h2>
+            <div className="glass-card rounded-2xl border border-slate-200/50 shadow-md sticky top-20 overflow-hidden">
+              <div className="px-4 py-3.5 border-b border-slate-200/50 flex items-center justify-between gap-3 bg-slate-50/30">
+                <h2 className="font-bold text-slate-800 text-sm">Live Preview</h2>
 
                 <div className="flex items-center gap-2">
                   {/* Zoom Controls */}
-                  <div className="flex items-center gap-1 bg-slate-100 rounded-lg px-2 py-1">
+                  <div className="flex items-center gap-1.5 bg-slate-100/80 border border-slate-200/40 rounded-xl px-2 py-1">
                     <button
                       onClick={() => setPreviewZoom(Math.max(25, previewZoom - 10))}
                       className="p-1 text-slate-500 hover:text-slate-700 disabled:opacity-50"
@@ -587,8 +587,8 @@ export default function Builder() {
                   </button>
                 </div>
               </div>
-              <div className="p-3 bg-slate-100">
-                <div className="bg-white rounded-lg shadow-sm overflow-auto max-h-[calc(100vh-280px)] custom-scrollbar">
+              <div className="p-4 bg-slate-100/60 border-t border-slate-200/40">
+                <div className="bg-white rounded-xl shadow-xl shadow-slate-300/40 border border-slate-200/30 overflow-auto max-h-[calc(100vh-280px)] custom-scrollbar">
                   <div
                     className="transform origin-top-left transition-transform duration-200"
                     style={{
@@ -607,10 +607,10 @@ export default function Builder() {
 
         {/* ATS Score Panel - Collapsible at bottom */}
         <div className="mt-6">
-          <div className="card">
+          <div className="glass-card rounded-2xl border border-slate-200/50 shadow-md overflow-hidden">
             <button
               onClick={() => setShowATSPanel(!showATSPanel)}
-              className="w-full px-4 py-3 flex items-center justify-between hover:bg-slate-50 transition-all rounded-t-xl"
+              className="w-full px-5 py-4 flex items-center justify-between hover:bg-slate-50/70 transition-all"
             >
               <div className="flex items-center gap-3">
                 <h2 className="font-semibold text-slate-900">ATS Score Analysis</h2>
