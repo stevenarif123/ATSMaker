@@ -30,11 +30,11 @@ const COLLECTIONS = {
 // Get visitor's country from IP using free API
 async function getVisitorCountry() {
   try {
-    // Using ip-api.com (free, no API key needed, 45 requests/minute limit)
-    const response = await fetch('http://ip-api.com/json/?fields=status,country,countryCode,city,region');
+    // Using freeipapi.com (free, HTTPS native, no API key needed, 60 requests/minute limit)
+    const response = await fetch('https://freeipapi.com/api/json');
     
     if (!response.ok) {
-      // Fallback to ipapi.co if ip-api.com fails
+      // Fallback to ipapi.co if freeipapi.com fails
       const fallbackResponse = await fetch('https://ipapi.co/json/');
       if (fallbackResponse.ok) {
         const data = await fallbackResponse.json();
@@ -49,16 +49,12 @@ async function getVisitorCountry() {
     }
     
     const data = await response.json();
-    if (data.status === 'success') {
-      return {
-        country: data.country || 'Unknown',
-        countryCode: data.countryCode || 'XX',
-        city: data.city || 'Unknown',
-        region: data.region || 'Unknown'
-      };
-    }
-    
-    return { country: 'Unknown', countryCode: 'XX', city: 'Unknown', region: 'Unknown' };
+    return {
+      country: data.countryName || 'Unknown',
+      countryCode: data.countryCode || 'XX',
+      city: data.cityName || 'Unknown',
+      region: data.regionName || 'Unknown'
+    };
   } catch (error) {
     console.warn('Could not get visitor location:', error.message);
     return { country: 'Unknown', countryCode: 'XX', city: 'Unknown', region: 'Unknown' };
