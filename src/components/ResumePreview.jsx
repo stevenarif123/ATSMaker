@@ -1,5 +1,11 @@
 import { TEMPLATE_CONFIGS } from '../lib/templateConfig';
 
+const getFontFamily = (fontId) => {
+  return fontId === 'times' 
+    ? '"Times New Roman", Times, serif' 
+    : 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+};
+
 export default function ResumePreview({ id, data, template = 'classic' }) {
   // Safely destructure data with defaults
   const personalInfo = data?.personalInfo || {};
@@ -55,8 +61,8 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
       case 'colorbar':
         return {
           ...baseStyle,
-          color: colors.accentColorColor,
-          borderLeft: `3px solid ${colors.accentColorColor}`,
+          color: colors.accentColor,
+          borderLeft: `3px solid ${colors.accentColor}`,
           paddingTop: '0',
           paddingRight: '0',
           paddingBottom: '4px',
@@ -104,13 +110,13 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
     <div 
       id={id} 
       style={{ 
-        fontFamily: '"Times New Roman", Times, serif', 
+        fontFamily: getFontFamily(colors.fontFamily), 
         width: '816px', 
         minHeight: '1056px',
         display: 'flex',
         backgroundColor: '#ffffff',
         color: colors.text,
-        lineHeight: '1.4'
+        lineHeight: '1.5'
       }}
     >
       {/* Sidebar */}
@@ -281,13 +287,13 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
     <div 
       id={id} 
       style={{ 
-        fontFamily: '"Times New Roman", Times, serif', 
+        fontFamily: getFontFamily(colors.fontFamily), 
         width: '816px', 
         minHeight: '1056px',
         display: 'flex',
         backgroundColor: '#ffffff',
         color: colors.text,
-        lineHeight: '1.4'
+        lineHeight: '1.5'
       }}
     >
       {/* Left Column */}
@@ -440,13 +446,13 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
     <div 
       id={id} 
       style={{ 
-        fontFamily: '"Times New Roman", Times, serif', 
+        fontFamily: getFontFamily(colors.fontFamily), 
         width: '816px', 
         minHeight: '1056px',
         padding: '50px',
         backgroundColor: '#ffffff',
         color: colors.text,
-        lineHeight: '1.4'
+        lineHeight: '1.5'
       }}
     >
       {/* Header */}
