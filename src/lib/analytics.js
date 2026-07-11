@@ -30,35 +30,38 @@ const COLLECTIONS = {
 // Get visitor's country from IP using free API
 async function getVisitorCountry() {
   try {
-    // Using freeipapi.com (free, HTTPS native, no API key needed, 60 requests/minute limit)
-    const response = await fetch('https://freeipapi.com/api/json');
-    
-    if (!response.ok) {
-      // Fallback to ipapi.co if freeipapi.com fails
-      const fallbackResponse = await fetch('https://ipapi.co/json/');
-      if (fallbackResponse.ok) {
-        const data = await fallbackResponse.json();
-        return {
-          country: data.country_name || 'Unknown',
-          countryCode: data.country_code || 'XX',
-          city: data.city || 'Unknown',
-          region: data.region || 'Unknown'
-        };
-      }
-      throw new Error('IP lookup failed');
+    // Try ipapi.co first (free, supports HTTPS & CORS, 30,000 requests/month limit)
+    const response = await fetch('https://ipapi.co/json/');
+    if (response.ok) {
+      const data = await response.json();
+      return {
+        country: data.country_name || 'Unknown',
+        countryCode: data.country_code || 'XX',
+        city: data.city || 'Unknown',
+        region: data.region || 'Unknown'
+      };
     }
-    
-    const data = await response.json();
-    return {
-      country: data.countryName || 'Unknown',
-      countryCode: data.countryCode || 'XX',
-      city: data.cityName || 'Unknown',
-      region: data.regionName || 'Unknown'
-    };
-  } catch (error) {
-    console.warn('Could not get visitor location:', error.message);
-    return { country: 'Unknown', countryCode: 'XX', city: 'Unknown', region: 'Unknown' };
+  } catch (e) {
+    console.warn('Primary IP lookup failed:', e.message);
   }
+
+  try {
+    // Fallback to db-ip.com (free, supports HTTPS & CORS, no signup required)
+    const response = await fetch('https://api.db-ip.com/v2/free/self');
+    if (response.ok) {
+      const data = await response.json();
+      return {
+        country: data.countryName || 'Unknown',
+        countryCode: data.countryCode || 'XX',
+        city: data.city || 'Unknown',
+        region: data.stateProv || 'Unknown'
+      };
+    }
+  } catch (e) {
+    console.warn('Fallback IP lookup failed:', e.message);
+  }
+
+  return { country: 'Unknown', countryCode: 'XX', city: 'Unknown', region: 'Unknown' };
 }
 
 // Generate unique visitor ID (stored in localStorage)
@@ -148,26 +151,13 @@ export async function trackPageVisit(page = '/') {
       localStorage.setItem('atsmaker_returning', 'true');
     }
     
-    // Update daily stats
+    // Update daily stats safely with upsert merge
     const dailyDocRef = doc(db, COLLECTIONS.DAILY_STATS, today);
-    const dailyDoc = await getDoc(dailyDocRef);
-    
-    if (dailyDoc.exists()) {
-      await updateDoc(dailyDocRef, {
-        pageViews: increment(1),
-        uniqueVisitors: isNewToday ? increment(1) : increment(0)
-      });
-    } else {
-      await setDoc(dailyDocRef, {
-        date: today,
-        pageViews: 1,
-        uniqueVisitors: 1,
-        pdfExports: 0,
-        docxExports: 0,
-        resumesCreated: 0,
-        coverLettersCreated: 0
-      });
-    }
+    await setDoc(dailyDocRef, {
+      date: today,
+      pageViews: increment(1),
+      uniqueVisitors: isNewToday ? increment(1) : increment(0)
+    }, { merge: true });
     
     // Update country stats
     if (locationInfo.country !== 'Unknown') {
@@ -212,10 +202,8 @@ export async function trackAction(action, details = {}) {
       date: today
     });
     
-    // Update daily action counts
+    // Update daily action counts safely with upsert merge
     const dailyDocRef = doc(db, COLLECTIONS.DAILY_STATS, today);
-    const dailyDoc = await getDoc(dailyDocRef);
-    
     const actionCountField = {
       'pdf_export': 'pdfExports',
       'docx_export': 'docxExports',
@@ -225,10 +213,10 @@ export async function trackAction(action, details = {}) {
       'json_import': 'jsonImports'
     }[action];
     
-    if (actionCountField && dailyDoc.exists()) {
-      await updateDoc(dailyDocRef, {
+    if (actionCountField) {
+      await setDoc(dailyDocRef, {
         [actionCountField]: increment(1)
-      });
+      }, { merge: true });
     }
     
     console.log(`📊 Analytics: Action tracked - ${action}`);
