@@ -25,6 +25,22 @@ export const useCoverLetterStore = create(
         };
       }),
       
+      duplicateCoverLetter: (id) => set((state) => {
+        const letterToDuplicate = state.coverLetters.find(cl => cl.id === id);
+        if (!letterToDuplicate) return {};
+        const newLetter = {
+          ...letterToDuplicate,
+          id: Date.now().toString(),
+          company: letterToDuplicate.company ? `${letterToDuplicate.company} (Copy)` : 'Copy',
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        return {
+          coverLetters: [...state.coverLetters, newLetter],
+          activeCoverLetterId: newLetter.id
+        };
+      }),
+      
       updateCoverLetter: (id, updates) => set((state) => ({
         coverLetters: state.coverLetters.map(cl =>
           cl.id === id 
@@ -51,9 +67,22 @@ export const useCoverLetterStore = create(
       },
       
       // Import/Export
-      importCoverLetters: (data) => set(data),
+      importCoverLetters: (data) => {
+        if (data && data.coverLetters) {
+          set({
+            coverLetters: data.coverLetters,
+            activeCoverLetterId: data.activeCoverLetterId || (data.coverLetters[0]?.id || null)
+          });
+        }
+      },
       
-      exportCoverLetters: () => get(),
+      exportCoverLetters: () => {
+        const state = get();
+        return {
+          coverLetters: state.coverLetters,
+          activeCoverLetterId: state.activeCoverLetterId
+        };
+      },
       
       // Reset
       resetCoverLetters: () => set(initialState)
