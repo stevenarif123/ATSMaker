@@ -109,7 +109,7 @@ export default function AdminDashboard() {
           </form>
           
           <div className="mt-6 text-center">
-            <Link href="/atsmaker" className="text-blue-600 hover:underline text-sm">
+            <Link href="/" className="text-blue-600 hover:underline text-sm">
               ← Kembali ke ATS Maker
             </Link>
           </div>

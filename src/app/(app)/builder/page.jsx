@@ -180,50 +180,7 @@ export default function Builder() {
     }
   };
 
-  const handleExportCoverLetterPDF = async () => {
-    setIsExporting(true);
-    try {
-      const activeCoverLetter = coverLetterStore.getActiveCoverLetter();
-      if (!activeCoverLetter) {
-        throw new Error('No cover letter selected');
-      }
-      const filename = `${activeCoverLetter.company || 'cover-letter'}.pdf`;
-      await exportCoverLetterToPDF(filename, activeCoverLetter, activeResume?.personalInfo || {});
-    } catch (error) {
-      console.error('Cover letter PDF export failed:', error);
-    } finally {
-      setIsExporting(false);
-    }
-  };
 
-  const handleExportCoverLetterDOCX = async () => {
-    try {
-      const activeCoverLetter = coverLetterStore.getActiveCoverLetter();
-      if (!activeCoverLetter) {
-        throw new Error('No cover letter selected');
-      }
-      const filename = `${activeCoverLetter.company || 'cover-letter'}.docx`;
-      await exportCoverLetterToDOCX(filename, activeCoverLetter, activeResume?.personalInfo || {});
-    } catch (error) {
-      console.error('Cover letter DOCX export failed:', error);
-    }
-  };
-
-  const handleCreateCoverLetter = () => {
-    const newCoverLetter = {
-      recipientName: '',
-      company: '',
-      date: new Date().toISOString().split('T')[0],
-      salutation: 'Dear Hiring Manager',
-      bodyParagraphs: [{ text: '' }, { text: '' }, { text: '' }],
-      closing: 'Sincerely',
-      signature: activeResume?.personalInfo?.fullName || '',
-      associatedResumeId: null,
-      templateId: 'formal'
-    };
-    coverLetterStore.addCoverLetter(newCoverLetter);
-    setShowCoverLetterDialog(false);
-  };
 
   const handleDragEnd = (event) => {
     const { active, over } = event;
@@ -490,7 +447,7 @@ export default function Builder() {
               <div className="card-body min-h-[500px]">
                 <div className="animate-fade-in">
                   {activeTab === 'personal' && (
-                    <PersonalInfoSection data={activeResume?.personalInfo || {}} />
+                    <PersonalInfoSection key={activeResumeId} data={activeResume?.personalInfo || {}} />
                   )}
                   {activeTab === 'experience' && (
                     <DndContext onDragEnd={handleDragEnd}>
