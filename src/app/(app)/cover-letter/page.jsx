@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { useResumeStore } from '../../../store/resumeStore';
 import { useCoverLetterStore } from '../../../store/coverLetterStore';
-import { exportCoverLetterToPDF, exportCoverLetterToDOCX } from '../../../lib/pdfExport';
+import { exportCoverLetterToPDF, exportCoverLetterToDOCX, exportToJSON } from '../../../lib/pdfExport';
 import CoverLetterPreview, { COVER_LETTER_TEMPLATES } from '../../../components/CoverLetterPreview';
 import OfflineIndicator from '../../../components/OfflineIndicator';
 import CoverLetterForm from '../../../components/sections/CoverLetterForm';
@@ -17,6 +17,7 @@ export default function CoverLetterBuilder() {
   const [showPreview, setShowPreview] = useState(false);
   const [showTemplateSelector, setShowTemplateSelector] = useState(false);
   const [importStatus, setImportStatus] = useState(null); // 'success' | 'no-resume' | null
+  const [showImportDialog, setShowImportDialog] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
   
   const resumeData = useResumeStore();
@@ -130,6 +131,34 @@ export default function CoverLetterBuilder() {
     }
   };
 
+  const handleExportJSON = () => {
+    try {
+      exportToJSON(
+        coverLetterStore.exportCoverLetters(),
+        `${activeCoverLetter?.company || 'cover-letter'}.json`
+      );
+    } catch (error) {
+      console.error('JSON export failed:', error);
+    }
+  };
+
+  const handleImportJSON = (event) => {
+    const file = event.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          coverLetterStore.importCoverLetters(data);
+          setShowImportDialog(false);
+        } catch (error) {
+          console.error('Import failed:', error);
+        }
+      };
+      reader.readAsText(file);
+    }
+  };
+
   const handleTemplateSelect = (templateId) => {
     if (activeCoverLetter) {
       coverLetterStore.updateCoverLetter(activeCoverLetter.id, { templateId });
@@ -208,8 +237,56 @@ export default function CoverLetterBuilder() {
                 </svg>
               </button>
 
+              {/* New Cover Letter */}
+              <button
+                onClick={handleCreateCoverLetter}
+                className="btn btn-ghost btn-sm"
+                title="Create new cover letter"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                </svg>
+                <span className="hidden sm:inline">New</span>
+              </button>
+
+              {/* Import JSON */}
+              <button
+                onClick={() => setShowImportDialog(true)}
+                className="btn btn-ghost btn-sm"
+                title="Import JSON"
+              >
+                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <span className="hidden sm:inline">Import</span>
+              </button>
+
               {activeCoverLetter && (
                 <>
+                  {/* Duplicate Cover Letter */}
+                  <button
+                    onClick={() => coverLetterStore.duplicateCoverLetter(activeCoverLetter.id)}
+                    className="btn btn-ghost btn-sm"
+                    title="Duplicate current letter"
+                  >
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
+                    </svg>
+                    <span className="hidden sm:inline">Duplicate</span>
+                  </button>
+
+                  {/* Save JSON */}
+                  <button 
+                    onClick={handleExportJSON}
+                    className="btn btn-ghost btn-sm"
+                    title="Export JSON"
+                  >
+                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
+                    </svg>
+                    <span className="hidden sm:inline">Save</span>
+                  </button>
+
                   <button
                     onClick={handleImportFromResume}
                     className="btn btn-ghost btn-sm"
@@ -454,6 +531,36 @@ export default function CoverLetterBuilder() {
           </div>
         </div>
       </main>
+
+      {/* Import JSON Dialog */}
+      {showImportDialog && (
+        <div className="modal-overlay" onClick={() => setShowImportDialog(false)}>
+          <div className="modal-content" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h3 className="text-lg font-semibold text-slate-900">Import Cover Letter Data</h3>
+            </div>
+            <div className="modal-body">
+              <p className="text-sm text-slate-600 mb-4">
+                Select a previously exported JSON file to restore your cover letter data.
+              </p>
+              <input
+                type="file"
+                accept=".json"
+                onChange={handleImportJSON}
+                className="file-input w-full"
+              />
+            </div>
+            <div className="modal-footer">
+              <button
+                onClick={() => setShowImportDialog(false)}
+                className="btn btn-outline"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
