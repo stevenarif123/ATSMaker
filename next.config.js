@@ -7,9 +7,9 @@ const nextConfig = {
     unoptimized: true,
   },
   // Set base path for deployment in subfolder (only for production)
-  // For local development, access at http://localhost:3000/atsmaker
-  // For Hostinger deployment in /atsmaker folder
-  basePath: '/atsmaker',
+  // For local development, access at http://localhost:3000/apps/atsmaker
+  // For Hostinger deployment in /apps/atsmaker folder
+  basePath: '/apps/atsmaker',
   // Ensure trailing slashes are handled correctly
   trailingSlash: false,
 };

@@ -1,6 +1,6 @@
-const CACHE_NAME = 'ats-maker-v4';
+const CACHE_NAME = 'ats-maker-v5';
 const urlsToCache = [
-  '/atsmaker/manifest.json',
+  '/apps/atsmaker/manifest.json',
 ];
 
 // Install event - cache resources

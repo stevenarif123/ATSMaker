@@ -60,7 +60,7 @@ export function useServiceWorker() {
     navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange)
 
     navigator.serviceWorker
-      .register('/atsmaker/sw.js')
+      .register('/apps/atsmaker/sw.js')
       .then((reg) => {
         activeReg = reg
         setRegistration(reg)

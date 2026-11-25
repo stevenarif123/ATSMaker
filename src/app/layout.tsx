@@ -21,14 +21,14 @@ const publicSans = Public_Sans({
 export const metadata: Metadata = {
   title: 'ATS Maker - Free ATS Resume & Cover Letter Builder',
   description: 'Create professional ATS-friendly resumes and cover letters with live paper preview, ATS scoring, and browser-local PDF or Word DOCX export.',
-  manifest: '/atsmaker/manifest.json',
+  manifest: '/apps/atsmaker/manifest.json',
   icons: {
     icon: [
-      { url: '/atsmaker/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
-      { url: '/atsmaker/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/apps/atsmaker/favicon-16x16.png', sizes: '16x16', type: 'image/png' },
+      { url: '/apps/atsmaker/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
     ],
     apple: [
-      { url: '/atsmaker/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+      { url: '/apps/atsmaker/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
     ],
   },
   other: {
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     'apple-mobile-web-app-title': 'ATS Maker',
     'application-name': 'ATS Maker',
     'msapplication-TileColor': '#16181D',
-    'msapplication-config': '/atsmaker/browserconfig.xml',
+    'msapplication-config': '/apps/atsmaker/browserconfig.xml',
   },
 }
 
