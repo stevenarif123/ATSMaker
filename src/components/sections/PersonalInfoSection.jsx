@@ -2,9 +2,13 @@ import { useForm } from 'react-hook-form';
 import { useResumeStore } from '../../store/resumeStore';
 
 export default function PersonalInfoSection({ data }) {
-  const { updatePersonalInfo } = useResumeStore();
-  const { register, formState: { errors } } = useForm({
-    defaultValues: data
+  const updatePersonalInfo = useResumeStore((s) => s.updatePersonalInfo);
+  const {
+    register,
+    formState: { errors },
+  } = useForm({
+    defaultValues: data,
+    mode: 'onChange',
   });
 
   const handleInputChange = (field, value) => {
@@ -12,119 +16,150 @@ export default function PersonalInfoSection({ data }) {
   };
 
   return (
-    <form className="space-y-6">
-      {/* Section Header */}
-      <div className="mb-6">
-        <h2 className="text-xl font-semibold text-slate-900 mb-1">Personal Information</h2>
-        <p className="text-sm text-slate-500">Add your contact details and professional summary</p>
+    <form className="space-y-5" onSubmit={(e) => e.preventDefault()}>
+      <div className="pb-4 border-b border-[#E2E5EA]">
+        <h2 className="text-lg font-semibold text-[#14171F]">Personal Information</h2>
+        <p className="text-sm text-[#4B5563] mt-0.5">
+          Contact details and opening summary for the top of your resume
+        </p>
       </div>
 
-      {/* Full Name */}
       <div className="form-group">
-        <label className="form-label form-label-required">Full Name</label>
+        <label htmlFor="pi-fullName" className="form-label form-label-required">
+          Full Name
+        </label>
         <input
+          id="pi-fullName"
           type="text"
           className={`form-input ${errors.fullName ? 'form-input-error' : ''}`}
-          placeholder="John Doe"
-          {...register('fullName', { required: 'Full name is required' })}
-          onChange={(e) => handleInputChange('fullName', e.target.value)}
+          placeholder="Your full name"
+          {...register('fullName', {
+            required: 'Full name is required',
+            onChange: (e) => handleInputChange('fullName', e.target.value),
+          })}
         />
         {errors.fullName && <p className="form-error">{errors.fullName.message}</p>}
       </div>
 
-      {/* Email & Phone */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="form-group">
-          <label className="form-label form-label-required">Email</label>
+          <label htmlFor="pi-email" className="form-label form-label-required">
+            Email
+          </label>
           <input
+            id="pi-email"
             type="email"
             className={`form-input ${errors.email ? 'form-input-error' : ''}`}
-            placeholder="john@example.com"
-            {...register('email', { 
+            placeholder="you@example.com"
+            {...register('email', {
               required: 'Email is required',
               pattern: {
                 value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-                message: 'Invalid email address'
-              }
+                message: 'Invalid email address',
+              },
+              onChange: (e) => handleInputChange('email', e.target.value),
             })}
-            onChange={(e) => handleInputChange('email', e.target.value)}
           />
           {errors.email && <p className="form-error">{errors.email.message}</p>}
         </div>
 
         <div className="form-group">
-          <label className="form-label form-label-required">Phone</label>
+          <label htmlFor="pi-phone" className="form-label form-label-required">
+            Phone
+          </label>
           <input
+            id="pi-phone"
             type="tel"
             className={`form-input ${errors.phone ? 'form-input-error' : ''}`}
-            placeholder="+1 (555) 123-4567"
-            {...register('phone', { required: 'Phone is required' })}
-            onChange={(e) => handleInputChange('phone', e.target.value)}
+            placeholder="+1 (555) 010-2468"
+            {...register('phone', {
+              required: 'Phone is required',
+              onChange: (e) => handleInputChange('phone', e.target.value),
+            })}
           />
           {errors.phone && <p className="form-error">{errors.phone.message}</p>}
         </div>
       </div>
 
-      {/* Location */}
       <div className="form-group">
-        <label className="form-label form-label-required">Location</label>
+        <label htmlFor="pi-location" className="form-label form-label-required">
+          Location
+        </label>
         <input
+          id="pi-location"
           type="text"
           className={`form-input ${errors.location ? 'form-input-error' : ''}`}
-          placeholder="San Francisco, CA"
-          {...register('location', { required: 'Location is required' })}
-          onChange={(e) => handleInputChange('location', e.target.value)}
+          placeholder="City, Country"
+          {...register('location', {
+            required: 'Location is required',
+            onChange: (e) => handleInputChange('location', e.target.value),
+          })}
         />
         {errors.location && <p className="form-error">{errors.location.message}</p>}
       </div>
 
-      {/* Website & LinkedIn */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="form-group">
-          <label className="form-label">Website</label>
+          <label htmlFor="pi-website" className="form-label">
+            Website
+          </label>
           <input
+            id="pi-website"
             type="url"
             className="form-input"
             placeholder="https://yourwebsite.com"
-            {...register('website')}
-            onChange={(e) => handleInputChange('website', e.target.value)}
+            {...register('website', {
+              onChange: (e) => handleInputChange('website', e.target.value),
+            })}
           />
         </div>
 
         <div className="form-group">
-          <label className="form-label">LinkedIn</label>
+          <label htmlFor="pi-linkedin" className="form-label">
+            LinkedIn
+          </label>
           <input
+            id="pi-linkedin"
             type="url"
             className="form-input"
             placeholder="https://linkedin.com/in/yourprofile"
-            {...register('linkedin')}
-            onChange={(e) => handleInputChange('linkedin', e.target.value)}
+            {...register('linkedin', {
+              onChange: (e) => handleInputChange('linkedin', e.target.value),
+            })}
           />
         </div>
       </div>
 
-      {/* GitHub */}
       <div className="form-group">
-        <label className="form-label">GitHub</label>
+        <label htmlFor="pi-github" className="form-label">
+          GitHub
+        </label>
         <input
+          id="pi-github"
           type="url"
           className="form-input"
           placeholder="https://github.com/yourusername"
-          {...register('github')}
-          onChange={(e) => handleInputChange('github', e.target.value)}
+          {...register('github', {
+            onChange: (e) => handleInputChange('github', e.target.value),
+          })}
         />
       </div>
 
-      {/* Professional Summary */}
       <div className="form-group">
-        <label className="form-label">Professional Summary</label>
+        <label htmlFor="pi-summary" className="form-label">
+          Professional Summary
+        </label>
         <textarea
+          id="pi-summary"
           className="form-textarea h-32"
-          placeholder="Write a brief professional summary highlighting your key qualifications, experience, and career goals. Keep it concise and impactful."
-          {...register('summary')}
-          onChange={(e) => handleInputChange('summary', e.target.value)}
-        ></textarea>
-        <p className="form-hint">A strong summary helps recruiters quickly understand your value proposition</p>
+          placeholder="Write a 2 to 4 sentence summary covering your core role, experience level, and measurable strengths."
+          {...register('summary', {
+            onChange: (e) => handleInputChange('summary', e.target.value),
+          })}
+        />
+        <p className="form-hint">
+          Aim for 50+ characters tailored to the roles you are targeting.
+        </p>
       </div>
     </form>
   );

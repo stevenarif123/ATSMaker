@@ -1,58 +1,97 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+
+const emptySubscribe = () => () => {}
 
 export function useServiceWorker() {
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null)
-  const [isSupported, setIsSupported] = useState(false)
   const [isReady, setIsReady] = useState(false)
+  const [hasUpdate, setHasUpdate] = useState(false)
+  const refreshingRef = useRef(false)
+  const userRequestedUpdateRef = useRef(false)
+
+  const isSupported = useSyncExternalStore(
+    emptySubscribe,
+    () => typeof window !== 'undefined' && 'serviceWorker' in navigator,
+    () => false
+  )
 
   useEffect(() => {
-    // Skip service worker in development to avoid caching issues
     const isDev = process.env.NODE_ENV === 'development'
-    
-    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-      setIsSupported(true)
-      
-      if (isDev) {
-        // In development, unregister any existing service workers
-        navigator.serviceWorker.getRegistrations().then((registrations) => {
+
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+      const timer = setTimeout(() => setIsReady(true), 0)
+      return () => clearTimeout(timer)
+    }
+
+    if (isDev) {
+      navigator.serviceWorker
+        .getRegistrations()
+        .then((registrations) => {
           registrations.forEach((reg) => reg.unregister())
         })
-        setIsReady(true)
-        return
+        .finally(() => {
+          setIsReady(true)
+        })
+      return
+    }
+
+    let activeReg: ServiceWorkerRegistration | null = null
+
+    const handleControllerChange = () => {
+      if (userRequestedUpdateRef.current && !refreshingRef.current) {
+        refreshingRef.current = true
+        window.location.reload()
       }
-      
-      navigator.serviceWorker
-        .register('/atsmaker/sw.js')
-        .then((reg) => {
-          console.log('Service worker registered:', reg)
-          setRegistration(reg)
-          setIsReady(true)
-        })
-        .catch((error) => {
-          console.error('Service worker registration failed:', error)
-          setIsReady(true)
-        })
-    } else {
-      setIsReady(true)
+    }
+
+    const handleUpdateFound = () => {
+      const installing = activeReg?.installing
+      if (!installing) return
+
+      installing.addEventListener('statechange', () => {
+        if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+          setHasUpdate(true)
+        }
+      })
+    }
+
+    navigator.serviceWorker.addEventListener('controllerchange', handleControllerChange)
+
+    navigator.serviceWorker
+      .register('/atsmaker/sw.js')
+      .then((reg) => {
+        activeReg = reg
+        setRegistration(reg)
+        if (reg.waiting) {
+          setHasUpdate(true)
+        }
+        reg.addEventListener('updatefound', handleUpdateFound)
+        setIsReady(true)
+      })
+      .catch(() => {
+        setIsReady(true)
+      })
+
+    return () => {
+      navigator.serviceWorker.removeEventListener('controllerchange', handleControllerChange)
+      activeReg?.removeEventListener('updatefound', handleUpdateFound)
     }
   }, [])
 
   const update = () => {
-    if (registration && registration.waiting) {
+    if (registration?.waiting) {
+      userRequestedUpdateRef.current = true
       registration.waiting.postMessage({ type: 'SKIP_WAITING' })
-      registration.waiting.addEventListener('statechange', () => {
-        if (registration.waiting?.state === 'activated') {
-          window.location.reload()
-        }
-      })
+      setHasUpdate(false)
     }
   }
 
   return {
     isSupported,
     isReady,
+    hasUpdate,
     registration,
     update,
   }

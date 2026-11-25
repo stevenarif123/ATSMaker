@@ -186,43 +186,95 @@ function scoreBulletDepth(resume) {
   return { score, recommendations, maxScore: 25 };
 }
 
+// Extract human-readable plain text from resume (excluding JSON keys, IDs, and metadata)
+function extractPlainResumeText(resume) {
+  if (!resume) return '';
+  const parts = [];
+  const p = resume.personalInfo || {};
+  [p.fullName, p.email, p.phone, p.location, p.website, p.linkedin, p.github, p.summary]
+    .filter(Boolean)
+    .forEach(val => parts.push(val));
+
+  (resume.experience || []).forEach(exp => {
+    [exp.position, exp.company, exp.location, exp.description].filter(Boolean).forEach(val => parts.push(val));
+    (exp.bullets || exp.responsibilities || []).filter(Boolean).forEach(b => parts.push(b));
+  });
+
+  (resume.education || []).forEach(edu => {
+    [edu.degree, edu.field, edu.school, edu.location, edu.gpa].filter(Boolean).forEach(val => parts.push(val));
+  });
+
+  (resume.skills || []).forEach(skill => {
+    if (skill?.name) parts.push(skill.name);
+  });
+
+  (resume.projects || []).forEach(proj => {
+    [proj.name, proj.description].filter(Boolean).forEach(val => parts.push(val));
+    if (Array.isArray(proj.technologies) && proj.technologies.length > 0) {
+      parts.push(proj.technologies.join(' '));
+    }
+  });
+
+  (resume.certifications || []).forEach(cert => {
+    [cert.name, cert.issuer].filter(Boolean).forEach(val => parts.push(val));
+  });
+
+  (resume.languages || []).forEach(lang => {
+    [lang.name, lang.level].filter(Boolean).forEach(val => parts.push(val));
+  });
+
+  (resume.links || []).forEach(link => {
+    if (link?.label) parts.push(link.label);
+  });
+
+  (resume.customSections || []).forEach(sec => {
+    [sec.title, sec.content].filter(Boolean).forEach(val => parts.push(val));
+    (sec.items || []).forEach(item => {
+      const text = typeof item === 'string' ? item : item?.text || item?.name || '';
+      if (text) parts.push(text);
+    });
+  });
+
+  return parts.join(' ');
+}
+
 // Score formatting safety (0-20 points)
 function scoreFormattingSafety(resume) {
   const recommendations = [];
   let score = 20; // Start with perfect score, deduct for issues
-  
-  // Check for special characters
-  const allText = JSON.stringify(resume);
-  const specialChars = allText.match(/[^\x00-\x7F]/g);
-  if (specialChars && specialChars.length > 5) {
+
+  const allText = extractPlainResumeText(resume);
+  // Check for control chars or pictograph/box-drawing/emoji symbols that break ATS parsers
+  const atsUnfriendlySymbols = allText.match(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u2500-\u257F\u2580-\u259F\u{1F300}-\u{1FAFF}]/gu);
+  if (atsUnfriendlySymbols && atsUnfriendlySymbols.length > 2) {
     score -= 5;
-    recommendations.push('Minimize special characters and unicode symbols for better ATS compatibility');
+    recommendations.push('Remove emojis, graphics, or box-drawing symbols for better ATS parsing');
   }
-  
-  // Check for excessive formatting markers
-  const formattingChars = allText.match(/[•●○◦▪▫■□★☆]/g);
-  if (formattingChars && formattingChars.length > 20) {
+
+  // Check for excessive decorative bullet markers in plain text
+  const formattingChars = allText.match(/[●○◦▪▫■□★☆✓✔✗✘➤➢❖]/g);
+  if (formattingChars && formattingChars.length > 10) {
     score -= 3;
-    recommendations.push('Replace decorative bullets with standard dashes or asterisks');
+    recommendations.push('Replace decorative symbols with standard dashes or asterisks');
   }
-  
+
   // Check personal info for @ symbols (except in email)
-  const { personalInfo } = resume;
+  const personalInfo = resume?.personalInfo || {};
   if (personalInfo.fullName && personalInfo.fullName.includes('@')) {
     score -= 2;
     recommendations.push('Remove special characters from your name');
   }
-  
-  // Warn about empty sections
+
+  // Warn about empty core sections
   let emptySections = 0;
-  if (!resume.experience || resume.experience.length === 0) emptySections++;
-  if (!resume.education || resume.education.length === 0) emptySections++;
-  if (!resume.skills || resume.skills.length === 0) emptySections++;
-  
+  if (!resume?.experience || resume.experience.length === 0) emptySections++;
+  if (!resume?.education || resume.education.length === 0) emptySections++;
+  if (!resume?.skills || resume.skills.length === 0) emptySections++;
+
   if (emptySections >= 2) {
     score -= 5;
   }
-  
+
   return { score: Math.max(0, score), recommendations, maxScore: 20 };
 }
 
@@ -289,32 +341,33 @@ function scoreExperienceRelevance(resume) {
 function scoreLengthOptimization(resume) {
   const recommendations = [];
   let score = 0;
-  
-  // Calculate total content length
-  const allText = JSON.stringify(resume);
-  const characterCount = allText.length;
-  
+
+  // Calculate plain resume content length (without JSON keys/IDs)
+  const plainText = extractPlainResumeText(resume);
+  const characterCount = plainText.length;
+
   // Count sections
   const sectionCount = [
-    resume.experience?.length > 0,
-    resume.education?.length > 0,
-    resume.skills?.length > 0,
-    resume.projects?.length > 0,
-    resume.certifications?.length > 0,
-    resume.languages?.length > 0
+    resume?.experience?.length > 0,
+    resume?.education?.length > 0,
+    resume?.skills?.length > 0,
+    resume?.projects?.length > 0,
+    resume?.certifications?.length > 0,
+    resume?.languages?.length > 0,
+    resume?.customSections?.length > 0
   ].filter(Boolean).length;
-  
-  // Ideal range: 2000-8000 characters, 3-5 sections
-  if (characterCount >= 2000 && characterCount <= 8000) {
+
+  // Ideal plain text range: 1200-4500 characters, 3-5+ sections
+  if (characterCount >= 1200 && characterCount <= 4500) {
     score += 10;
-  } else if (characterCount < 2000) {
-    score += Math.round((characterCount / 2000) * 10);
+  } else if (characterCount < 1200) {
+    score += Math.round((characterCount / 1200) * 10);
     recommendations.push('Add more content to your resume (aim for more detailed descriptions)');
-  } else if (characterCount > 8000) {
-    score += Math.max(0, 10 - Math.floor((characterCount - 8000) / 1000));
+  } else if (characterCount > 4500) {
+    score += Math.max(0, 10 - Math.floor((characterCount - 4500) / 800));
     recommendations.push('Consider condensing your resume (aim for 1-2 pages)');
   }
-  
+
   // Section diversity
   if (sectionCount >= 4) {
     score += 5;
@@ -324,7 +377,7 @@ function scoreLengthOptimization(resume) {
     score += 1;
     recommendations.push('Add more sections (projects, certifications, etc.) to showcase your full profile');
   }
-  
+
   return { score, recommendations, maxScore: 15 };
 }
 
@@ -339,32 +392,41 @@ export function analyzeKeywords(resume, jobDescription) {
       matchRate: 0
     };
   }
-  
+
   // Extract keywords from job description
   const jobKeywords = extractKeywords(jobDescription);
-  
+
   // Extract keywords from resume
   const resumeText = [
-    resume.personalInfo?.summary,
-    ...(resume.experience?.flatMap(exp => [
+    resume?.personalInfo?.summary,
+    ...(resume?.experience?.flatMap(exp => [
       exp.position,
       exp.company,
       exp.description,
       ...(exp.bullets || exp.responsibilities || [])
     ]) || []),
-    ...(resume.education?.flatMap(edu => [edu.degree, edu.school, edu.field]) || []),
-    ...(resume.skills?.map(skill => skill.name) || []),
-    ...(resume.projects?.flatMap(proj => [proj.name, proj.description]) || []),
-    ...(resume.certifications?.map(cert => cert.name) || [])
+    ...(resume?.education?.flatMap(edu => [edu.degree, edu.school, edu.field]) || []),
+    ...(resume?.skills?.map(skill => skill.name) || []),
+    ...(resume?.projects?.flatMap(proj => [
+      proj.name,
+      proj.description,
+      ...(Array.isArray(proj.technologies) ? proj.technologies : [])
+    ]) || []),
+    ...(resume?.certifications?.map(cert => cert.name) || []),
+    ...(resume?.customSections?.flatMap(sec => [
+      sec.title,
+      sec.content,
+      ...(sec.items || []).map(i => (typeof i === 'string' ? i : i?.text || i?.name || ''))
+    ]) || [])
   ].filter(Boolean).join(' ');
-  
+
   const resumeKeywords = extractKeywords(resumeText);
   const resumeKeywordSet = new Set(resumeKeywords.map(k => k.toLowerCase()));
-  
+
   // Find matches and misses
   const matchedKeywords = [];
   const missingKeywords = [];
-  
+
   jobKeywords.forEach(keyword => {
     const keywordLower = keyword.toLowerCase();
     if (resumeKeywordSet.has(keywordLower)) {
@@ -373,11 +435,11 @@ export function analyzeKeywords(resume, jobDescription) {
       missingKeywords.push(keyword);
     }
   });
-  
-  const matchRate = jobKeywords.length > 0 
-    ? Math.round((matchedKeywords.length / jobKeywords.length) * 100) 
+
+  const matchRate = jobKeywords.length > 0
+    ? Math.round((matchedKeywords.length / jobKeywords.length) * 100)
     : 0;
-  
+
   return {
     jobKeywords: jobKeywords.slice(0, 50), // Limit to top 50
     resumeKeywords: resumeKeywords.slice(0, 50),
@@ -396,27 +458,27 @@ export function calculateATSScore(resume, jobDescription = '') {
     experience: scoreExperienceRelevance(resume),
     length: scoreLengthOptimization(resume)
   };
-  
+
   // Calculate total score
   const totalScore = Object.values(categories).reduce((sum, cat) => sum + cat.score, 0);
   const maxScore = Object.values(categories).reduce((sum, cat) => sum + cat.maxScore, 0);
   const overallScore = Math.round((totalScore / maxScore) * 100);
-  
+
   // Collect all recommendations
   const allRecommendations = Object.values(categories)
     .flatMap(cat => cat.recommendations)
     .slice(0, 10); // Top 10 recommendations
-  
+
   // Keyword analysis
   const keywordAnalysis = analyzeKeywords(resume, jobDescription);
-  
+
   // Add keyword recommendations if job description provided
   if (jobDescription && keywordAnalysis.matchRate < 70) {
     allRecommendations.push(
       `Improve keyword match rate (currently ${keywordAnalysis.matchRate}% - aim for 70%+)`
     );
   }
-  
+
   return {
     overallScore,
     categories: {
@@ -424,31 +486,36 @@ export function calculateATSScore(resume, jobDescription = '') {
         score: categories.completeness.score,
         maxScore: categories.completeness.maxScore,
         percentage: Math.round((categories.completeness.score / categories.completeness.maxScore) * 100),
-        label: 'Section Completeness'
+        label: 'Section Completeness',
+        recommendations: categories.completeness.recommendations
       },
       bulletDepth: {
         score: categories.bulletDepth.score,
         maxScore: categories.bulletDepth.maxScore,
         percentage: Math.round((categories.bulletDepth.score / categories.bulletDepth.maxScore) * 100),
-        label: 'Bullet Quality'
+        label: 'Bullet Quality',
+        recommendations: categories.bulletDepth.recommendations
       },
       formatting: {
         score: categories.formatting.score,
         maxScore: categories.formatting.maxScore,
         percentage: Math.round((categories.formatting.score / categories.formatting.maxScore) * 100),
-        label: 'ATS Formatting'
+        label: 'ATS Formatting',
+        recommendations: categories.formatting.recommendations
       },
       experience: {
         score: categories.experience.score,
         maxScore: categories.experience.maxScore,
         percentage: Math.round((categories.experience.score / categories.experience.maxScore) * 100),
-        label: 'Experience Quality'
+        label: 'Experience Quality',
+        recommendations: categories.experience.recommendations
       },
       length: {
         score: categories.length.score,
         maxScore: categories.length.maxScore,
         percentage: Math.round((categories.length.score / categories.length.maxScore) * 100),
-        label: 'Resume Length'
+        label: 'Resume Length',
+        recommendations: categories.length.recommendations
       }
     },
     recommendations: allRecommendations,

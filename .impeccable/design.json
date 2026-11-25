@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-25T01:55:00+08:00",
+  "title": "Design System: ATS Maker",
+  "extensions": {
+    "colorMeta": {
+      "paper-white": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "oklch(100% 0 0)",
+        "tonalRamp": ["#1f2430", "#3a4152", "#596275", "#7d8699", "#a3abb9", "#c8ced8", "#eaeef3", "#ffffff"]
+      },
+      "surface-subtle": {
+        "role": "neutral",
+        "displayName": "Subtle Surface Gray",
+        "canonical": "oklch(97.5% 0.004 255)",
+        "tonalRamp": ["#20232a", "#383d48", "#565d6c", "#788091", "#9ca4b3", "#c2c8d3", "#e2e5ea", "#f6f7f9"]
+      },
+      "drafting-desk": {
+        "role": "neutral",
+        "displayName": "Drafting Desk Gray",
+        "canonical": "oklch(93.8% 0.007 255)",
+        "tonalRamp": ["#1c2028", "#353c49", "#515a6c", "#707a8e", "#939cad", "#b7becb", "#d6dbe3", "#e8ebef"]
+      },
+      "ink-charcoal": {
+        "role": "neutral",
+        "displayName": "Deep Ink Charcoal",
+        "canonical": "oklch(21% 0.012 260)",
+        "tonalRamp": ["#0d0e12", "#16181d", "#232730", "#353a46", "#545b6c", "#7d8596", "#aeb5c2", "#e4e7ec"]
+      },
+      "signal-vermilion": {
+        "role": "primary",
+        "displayName": "Signal Vermilion",
+        "canonical": "oklch(55% 0.175 34)",
+        "tonalRamp": ["#451307", "#6f1f0c", "#9a2f13", "#c6411e", "#de623f", "#eb8c70", "#f3d1c6", "#fdf2ee"]
+      },
+      "status-success": {
+        "role": "semantic",
+        "displayName": "Verified Emerald",
+        "canonical": "oklch(48% 0.125 155)",
+        "tonalRamp": ["#0b3520", "#115132", "#157347", "#23935e", "#49b27e", "#81cfa6", "#b7e4c7", "#ecfdf3"]
+      }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display (Source Serif 4)", "purpose": "Editorial landing headlines in upright Roman weight." },
+      "headline": { "displayName": "Headline (Source Serif 4)", "purpose": "Section headings across landing walkthrough and FAQ." },
+      "title": { "displayName": "Title (Public Sans)", "purpose": "Form section headers and studio panel titles." },
+      "body": { "displayName": "Body (Public Sans)", "purpose": "Form controls, descriptions, and readable prose." },
+      "label": { "displayName": "Label (Public Sans)", "purpose": "Topbar navigation, step counts, badges, and tabular readouts." }
+    },
+    "shadows": [
+      { "name": "paper", "value": "0 12px 32px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.06)", "purpose": "Grounds live printed document sheets against the #e8ebef drafting desk." },
+      { "name": "popover", "value": "0 12px 28px rgba(15, 23, 42, 0.12), 0 2px 6px rgba(15, 23, 42, 0.06)", "purpose": "Elevates opaque dropdown menus, template selectors, and dialogs." }
+    ],
+    "motion": [
+      { "name": "ease-out-expo", "value": "cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Crisp 180-200ms panel reveals and dropdown popovers." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Reserved for primary document exports and primary landing calls to action.",
+      "html": "<button class=\"ds-btn-primary\" type=\"button\">Export PDF</button>",
+      "css": ".ds-btn-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 16px; min-height: 40px; border-radius: 8px; border: 1px solid transparent; background: #c6411e; color: #ffffff; font-family: 'Public Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-primary:hover { background: #a93516; } .ds-btn-primary:focus-visible { outline: 2px solid #c6411e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Dark Step Button",
+      "kind": "button",
+      "refersTo": "button-dark",
+      "description": "Used for section progression and adding new structured career entries.",
+      "html": "<button class=\"ds-btn-dark\" type=\"button\">Next: Experience</button>",
+      "css": ".ds-btn-dark { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 16px; min-height: 40px; border-radius: 8px; border: 1px solid transparent; background: #16181d; color: #ffffff; font-family: 'Public Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color 150ms ease; } .ds-btn-dark:hover { background: #262a33; } .ds-btn-dark:focus-visible { outline: 2px solid #c6411e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Secondary action button with crisp 1px neutral stroke.",
+      "html": "<button class=\"ds-btn-outline\" type=\"button\">Previous: Personal</button>",
+      "css": ".ds-btn-outline { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 8px 16px; min-height: 40px; border-radius: 8px; border: 1px solid #d1d5db; background: #ffffff; color: #14171f; font-family: 'Public Sans', system-ui, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; transition: background-color 150ms ease, border-color 150ms ease; } .ds-btn-outline:hover { background: #f6f7f9; border-color: #9ca3af; } .ds-btn-outline:focus-visible { outline: 2px solid #c6411e; outline-offset: 2px; }"
+    },
+    {
+      "name": "Text Input Field",
+      "kind": "input",
+      "refersTo": "input-field",
+      "description": "High-legibility paper input with vermilion caret and focus outline.",
+      "html": "<input class=\"ds-input\" type=\"text\" value=\"Senior Frontend Engineer\" />",
+      "css": ".ds-input { width: 100%; min-height: 42px; padding: 10px 14px; border-radius: 8px; border: 1px solid #d1d5db; background: #ffffff; color: #14171f; caret-color: #c6411e; font-family: 'Public Sans', system-ui, sans-serif; font-size: 14px; transition: border-color 150ms ease, box-shadow 150ms ease; } .ds-input:hover { border-color: #9ca3af; } .ds-input:focus { outline: none; border-color: #c6411e; box-shadow: 0 0 0 3px rgba(198, 65, 30, 0.14); }"
+    },
+    {
+      "name": "Section Nav Item",
+      "kind": "nav",
+      "description": "Left navigator rail entry with Signal Vermilion active marker dot and tabular count.",
+      "html": "<button class=\"ds-nav-item\" type=\"button\"><span class=\"ds-nav-left\"><span class=\"ds-dot\"></span><span>Experience</span></span><span class=\"ds-count\">2</span></button>",
+      "css": ".ds-nav-item { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-radius: 8px; border: 1px solid #e2e5ea; background: #ffffff; color: #14171f; font-family: 'Public Sans', system-ui, sans-serif; font-size: 14px; font-weight: 600; cursor: pointer; } .ds-nav-left { display: flex; align-items: center; gap: 10px; } .ds-dot { width: 8px; height: 8px; border-radius: 9999px; background: #c6411e; } .ds-count { font-size: 12px; font-weight: 500; color: #4b5563; font-variant-numeric: tabular-nums; }"
+    },
+    {
+      "name": "ATS Score Badge",
+      "kind": "chip",
+      "description": "Verified emerald readout chip used in toolbars and keyword matcher.",
+      "html": "<span class=\"ds-score-chip\"><span class=\"ds-score-dot\"></span>ATS 97/100</span>",
+      "css": ".ds-score-chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 6px; border: 1px solid #b7e4c7; background: #ecfdf3; color: #157347; font-family: 'Public Sans', system-ui, sans-serif; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; } .ds-score-dot { width: 8px; height: 8px; border-radius: 9999px; background: #157347; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Architectural Paper Studio",
+    "overview": "ATS Maker treats resume and cover letter authoring like drafting on a bright architectural table. The user's own document sits centered on cool architectural stone as a crisp white paper sheet, while editor inputs, navigation rails, and tool bars frame it with quiet structural discipline.\n\nInstead of decorative glassmorphism, radial blur glows, or rainbow category banners, hierarchy comes strictly from solid surface planes, 1px hairline dividers, upright editorial serif headlines on the landing surface, and a single reserved primary accent reserved for exports and active state markers.",
+    "keyCharacteristics": [
+      "Pure white paper and form surfaces anchored by a deep charcoal studio topbar and cool drafting desk.",
+      "Upright Roman editorial serif headlines paired with crisp humanist sans-serif form controls and tabular numerals.",
+      "Flat structural elevation using 1px hairlines instead of nested cards.",
+      "One deliberate warm vermilion primary accent strictly kept below 10% of screen area."
+    ],
+    "rules": [
+      { "name": "The One Voice Rule", "body": "Signal Vermilion (#c6411e) is reserved for primary actions and active state signifiers so it covers at most 10% of any viewport.", "section": "colors" },
+      { "name": "The Paper Plane Rule", "body": "Never place decorative background grids, blurred glow orbs, or warm cream gradients behind UI surfaces.", "section": "colors" },
+      { "name": "The Upright Serif Rule", "body": "Render Source Serif 4 strictly in upright Roman weight; never pair oversized italic serifs with eyebrow pill badges above headings.", "section": "typography" },
+      { "name": "The Tabular Readout Rule", "body": "Apply font-variant-numeric: tabular-nums to ATS readiness scores, zoom percentages, step counters, section item counts, and version timestamps.", "section": "typography" },
+      { "name": "The Flat-By-Default Rule", "body": "Never nest bordered, shadowed cards inside another bordered container.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do isolate Signal Vermilion (#c6411e) strictly to primary export/creation CTAs and the active step marker.",
+      "Do keep all functional UI text (buttons, links, nav items, timestamps, footer links) at 12px (text-xs) or larger.",
+      "Do use en-dashes (–) for date ranges and commas or colons in prose, keeping — em-dashes out of UI copy.",
+      "Do verify every interactive dropdown and modal supports both outside-click dismissal and Escape."
+    ],
+    "donts": [
+      "Don't place eyebrow pill chips or uppercase kickers directly above headings (h1, h2, h3).",
+      "Don't add gradient text fills, background grid lines, blurred orbs, glass-card translucency, or decorative pulsing dots.",
+      "Don't add fabricated user counts, star ratings, fake testimonials, avatars, or synthetic placeholder names like John Doe or Acme Corp.",
+      "Don't wrap absolutely-positioned dropdowns inside overflow-hidden sticky headers."
+    ]
+  }
+}

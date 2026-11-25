@@ -1,8 +1,10 @@
+'use client';
+
 import { useMemo, useState } from 'react';
 import { calculateATSScore } from '../lib/atsScoring';
 
 export default function ATSScorePanel({ resume, jobDescription, onJobDescriptionChange }) {
-  const [showKeywords, setShowKeywords] = useState(false);
+  const [showKeywords, setShowKeywords] = useState(true);
   const [expandedCategories, setExpandedCategories] = useState({});
 
   const scoreData = useMemo(() => {
@@ -10,213 +12,211 @@ export default function ATSScorePanel({ resume, jobDescription, onJobDescription
   }, [resume, jobDescription]);
 
   const toggleCategory = (categoryKey) => {
-    setExpandedCategories(prev => ({
+    setExpandedCategories((prev) => ({
       ...prev,
-      [categoryKey]: !prev[categoryKey]
+      [categoryKey]: !prev[categoryKey],
     }));
   };
 
   const getScoreColor = (score) => {
-    if (score >= 80) return 'text-green-600';
-    if (score >= 60) return 'text-yellow-600';
-    return 'text-red-600';
+    if (score >= 80) return 'text-[#157347]';
+    if (score >= 60) return 'text-[#A16207]';
+    return 'text-[#B91C1C]';
   };
 
-  const getScoreBgColor = (score) => {
-    if (score >= 80) return 'bg-green-100';
-    if (score >= 60) return 'bg-yellow-100';
-    return 'bg-red-100';
+  const getScoreBadge = (score) => {
+    if (score >= 80) return 'bg-[#ECFDF3] text-[#157347] border-[#B7E4C7]';
+    if (score >= 60) return 'bg-[#FEFCE8] text-[#854D0E] border-[#FDE047]';
+    return 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]';
   };
 
   const getProgressColor = (percentage) => {
-    if (percentage >= 80) return 'bg-green-500';
-    if (percentage >= 60) return 'bg-yellow-500';
-    return 'bg-red-500';
+    if (percentage >= 80) return 'bg-[#157347]';
+    if (percentage >= 60) return 'bg-[#A16207]';
+    return 'bg-[#B91C1C]';
   };
 
   return (
-    <div className="space-y-4">
+    <div className="bg-white border border-[#E2E5EA] rounded-xl divide-y divide-[#E2E5EA]">
       {/* Overall Score */}
-      <div className="card">
-        <div className="card-body">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-slate-900">ATS Score</h3>
-            <div className={`text-3xl font-bold ${getScoreColor(scoreData.overallScore)}`}>
-              {scoreData.overallScore}
-              <span className="text-xl">/100</span>
-            </div>
+      <div className="p-5">
+        <div className="flex items-baseline justify-between gap-3 mb-3">
+          <div>
+            <h3 className="text-base font-semibold text-[#14171F]">ATS Readiness Score</h3>
+            <p className="text-xs text-[#4B5563] mt-0.5">
+              {scoreData.overallScore >= 80 && 'Strong ATS readability and completeness.'}
+              {scoreData.overallScore >= 60 && scoreData.overallScore < 80 && 'Solid baseline. Address missing details below.'}
+              {scoreData.overallScore < 60 && 'Needs more detail. Follow the recommendations below.'}
+            </p>
           </div>
-
-          {/* Score Indicator */}
-          <div className="w-full bg-slate-200 rounded-full h-3 mb-2">
-            <div
-              className={`h-3 rounded-full transition-all duration-500 ${getProgressColor(scoreData.overallScore)}`}
-              style={{ width: `${scoreData.overallScore}%` }}
-            />
+          <div className={`text-2xl font-bold tabular-nums-ui flex-shrink-0 ${getScoreColor(scoreData.overallScore)}`}>
+            {scoreData.overallScore}
+            <span className="text-sm font-medium text-[#4B5563]">/100</span>
           </div>
+        </div>
 
-          <p className="text-sm text-slate-600">
-            {scoreData.overallScore >= 80 && 'Excellent! Your resume is highly ATS-friendly.'}
-            {scoreData.overallScore >= 60 && scoreData.overallScore < 80 && 'Good! Your resume passes most ATS checks.'}
-            {scoreData.overallScore < 60 && 'Needs improvement. Follow the recommendations below.'}
-          </p>
+        <div className="w-full bg-[#E2E5EA] rounded-full h-2.5 overflow-hidden">
+          <div
+            className={`h-full rounded-full transition-all duration-300 ${getProgressColor(scoreData.overallScore)}`}
+            style={{ width: `${scoreData.overallScore}%` }}
+          />
         </div>
       </div>
 
+      {/* Job Description Matcher */}
+      <div className="p-5">
+        <div className="flex items-center justify-between gap-2 mb-2.5">
+          <label htmlFor="ats-job-description" className="text-sm font-semibold text-[#14171F]">
+            Job Description Matcher
+          </label>
+          {jobDescription && (
+            <button
+              type="button"
+              onClick={() => setShowKeywords(!showKeywords)}
+              className="text-xs font-semibold text-[#9A2F13] hover:text-[#C6411E] py-1"
+            >
+              {showKeywords ? 'Hide keywords' : 'Show keywords'}
+            </button>
+          )}
+        </div>
+        <textarea
+          id="ats-job-description"
+          value={jobDescription}
+          onChange={(e) => onJobDescriptionChange(e.target.value)}
+          placeholder="Paste a target job description to compare keywords against your resume..."
+          className="form-textarea w-full h-28 text-sm"
+          rows={4}
+        />
+
+        {jobDescription && (
+          <div className="mt-3.5 space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span
+                className={`px-2.5 py-1 rounded-md text-xs font-semibold border tabular-nums-ui ${getScoreBadge(
+                  scoreData.keywordAnalysis.matchRate
+                )}`}
+              >
+                {scoreData.keywordAnalysis.matchRate}% Match
+              </span>
+              <span className="text-xs text-[#4B5563] tabular-nums-ui">
+                {scoreData.keywordAnalysis.matchedKeywords.length} of{' '}
+                {scoreData.keywordAnalysis.jobKeywords.length} keywords matched
+              </span>
+            </div>
+
+            {showKeywords && (
+              <div className="space-y-3 pt-2 border-t border-[#E2E5EA]">
+                {scoreData.keywordAnalysis.matchedKeywords.length > 0 && (
+                  <div>
+                    <h5 className="text-xs font-semibold text-[#157347] mb-2">
+                      Matched ({scoreData.keywordAnalysis.matchedKeywords.length})
+                    </h5>
+                    <div className="flex flex-wrap gap-1.5">
+                      {scoreData.keywordAnalysis.matchedKeywords.map((keyword, index) => (
+                        <span
+                          key={index}
+                          className="px-2 py-1 bg-[#ECFDF3] text-[#157347] border border-[#B7E4C7] text-xs rounded-md"
+                        >
+                          {keyword}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {scoreData.keywordAnalysis.missingKeywords.length > 0 && (
+                  <div>
+                    <h5 className="text-xs font-semibold text-[#B91C1C] mb-2">
+                      Missing ({scoreData.keywordAnalysis.missingKeywords.length})
+                    </h5>
+                    <div className="flex flex-wrap gap-1.5">
+                      {scoreData.keywordAnalysis.missingKeywords.map((keyword, index) => (
+                        <span
+                          key={index}
+                          className="px-2 py-1 bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] text-xs rounded-md"
+                        >
+                          {keyword}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="text-xs text-[#4B5563] mt-2 leading-relaxed">
+                      Add relevant missing terms naturally inside your Experience bullets or Skills list.
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Category Breakdown */}
-      <div className="card">
-        <div className="card-body">
-          <h4 className="font-semibold text-slate-900 mb-3">Category Breakdown</h4>
-          <div className="space-y-3">
-            {Object.entries(scoreData.categories).map(([key, category]) => (
-              <div key={key}>
-                <div className="flex items-center justify-between mb-1">
+      <div className="p-5">
+        <h4 className="text-sm font-semibold text-[#14171F] mb-3">Category Breakdown</h4>
+        <div className="divide-y divide-[#E2E5EA]">
+          {Object.entries(scoreData.categories).map(([key, category]) => {
+            const isExpanded = !!expandedCategories[key];
+            const recs = category.recommendations || [];
+            return (
+              <div key={key} className="py-3 first:pt-0 last:pb-0">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
                   <button
+                    type="button"
                     onClick={() => toggleCategory(key)}
-                    className="text-sm font-medium text-slate-700 hover:text-slate-900 flex items-center gap-1"
+                    aria-expanded={isExpanded}
+                    className="text-sm font-medium text-[#14171F] hover:text-[#C6411E] flex items-center gap-1.5 py-1 text-left"
                   >
                     <svg
-                      className={`w-4 h-4 transition-transform ${expandedCategories[key] ? 'rotate-90' : ''}`}
+                      className={`w-4 h-4 text-[#4B5563] transition-transform flex-shrink-0 ${isExpanded ? 'rotate-90' : ''}`}
                       fill="none"
                       viewBox="0 0 24 24"
                       stroke="currentColor"
+                      aria-hidden="true"
                     >
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
                     </svg>
-                    {category.label}
+                    <span>{category.label}</span>
                   </button>
-                  <span className="text-sm text-slate-600">
+                  <span className="text-xs font-semibold text-[#4B5563] tabular-nums-ui">
                     {category.score}/{category.maxScore}
                   </span>
                 </div>
-                <div className="w-full bg-slate-200 rounded-full h-2">
+                <div className="w-full bg-[#E2E5EA] rounded-full h-1.5 overflow-hidden">
                   <div
-                    className={`h-2 rounded-full transition-all duration-300 ${getProgressColor(category.percentage)}`}
+                    className={`h-full rounded-full transition-all duration-300 ${getProgressColor(category.percentage)}`}
                     style={{ width: `${category.percentage}%` }}
                   />
                 </div>
+                {isExpanded && (
+                  <div className="mt-2.5 pl-5 text-xs animate-fade-in">
+                    {recs.length > 0 ? (
+                      <ul className="space-y-1 text-[#4B5563] list-disc pl-4">
+                        {recs.map((rec, idx) => (
+                          <li key={idx}>{rec}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-[#157347] font-medium">All checks passed for this category.</p>
+                    )}
+                  </div>
+                )}
               </div>
-            ))}
-          </div>
+            );
+          })}
         </div>
       </div>
 
       {/* Recommendations */}
       {scoreData.recommendations.length > 0 && (
-        <div className="card">
-          <div className="card-body">
-            <h4 className="font-semibold text-slate-900 mb-3">Recommendations</h4>
-            <ul className="space-y-2">
-              {scoreData.recommendations.map((rec, index) => (
-                <li key={index} className="flex items-start gap-2 text-sm text-slate-700">
-                  <svg
-                    className="w-5 h-5 text-blue-500 flex-shrink-0 mt-0.5"
-                    fill="none"
-                    viewBox="0 0 24 24"
-                    stroke="currentColor"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                    />
-                  </svg>
-                  <span>{rec}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+        <div className="p-5">
+          <h4 className="text-sm font-semibold text-[#14171F] mb-2.5">Top Recommendations</h4>
+          <ul className="space-y-2 list-disc pl-5 text-sm text-[#4B5563]">
+            {scoreData.recommendations.map((rec, index) => (
+              <li key={index}>{rec}</li>
+            ))}
+          </ul>
         </div>
       )}
-
-      {/* Job Description Input */}
-      <div className="card">
-        <div className="card-body">
-          <div className="flex items-center justify-between mb-3">
-            <h4 className="font-semibold text-slate-900">Job Description</h4>
-            {jobDescription && (
-              <button
-                onClick={() => setShowKeywords(!showKeywords)}
-                className="text-xs text-blue-600 hover:text-blue-700 font-medium"
-              >
-                {showKeywords ? 'Hide' : 'Show'} Keywords
-              </button>
-            )}
-          </div>
-          <textarea
-            value={jobDescription}
-            onChange={(e) => onJobDescriptionChange(e.target.value)}
-            placeholder="Paste the job description here to see keyword matches..."
-            className="textarea textarea-bordered w-full h-32 text-sm"
-            rows={6}
-          />
-
-          {jobDescription && (
-            <div className="mt-3">
-              <div className="flex items-center gap-2 mb-2">
-                <div className={`px-3 py-1 rounded-full text-sm font-medium ${getScoreBgColor(scoreData.keywordAnalysis.matchRate)} ${getScoreColor(scoreData.keywordAnalysis.matchRate)}`}>
-                  {scoreData.keywordAnalysis.matchRate}% Match
-                </div>
-                <span className="text-xs text-slate-600">
-                  {scoreData.keywordAnalysis.matchedKeywords.length} of {scoreData.keywordAnalysis.jobKeywords.length} keywords
-                </span>
-              </div>
-
-              {showKeywords && (
-                <div className="space-y-3 mt-3">
-                  {/* Matched Keywords */}
-                  {scoreData.keywordAnalysis.matchedKeywords.length > 0 && (
-                    <div>
-                      <h5 className="text-xs font-semibold text-green-700 mb-2 flex items-center gap-1">
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
-                        Matched Keywords ({scoreData.keywordAnalysis.matchedKeywords.length})
-                      </h5>
-                      <div className="flex flex-wrap gap-1.5">
-                        {scoreData.keywordAnalysis.matchedKeywords.map((keyword, index) => (
-                          <span
-                            key={index}
-                            className="px-2 py-1 bg-green-100 text-green-800 text-xs rounded-md"
-                          >
-                            {keyword}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* Missing Keywords */}
-                  {scoreData.keywordAnalysis.missingKeywords.length > 0 && (
-                    <div>
-                      <h5 className="text-xs font-semibold text-red-700 mb-2 flex items-center gap-1">
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                        </svg>
-                        Missing Keywords ({scoreData.keywordAnalysis.missingKeywords.length})
-                      </h5>
-                      <div className="flex flex-wrap gap-1.5">
-                        {scoreData.keywordAnalysis.missingKeywords.map((keyword, index) => (
-                          <span
-                            key={index}
-                            className="px-2 py-1 bg-red-100 text-red-800 text-xs rounded-md"
-                          >
-                            {keyword}
-                          </span>
-                        ))}
-                      </div>
-                      <p className="text-xs text-slate-600 mt-2">
-                        💡 Consider adding these keywords to your resume where relevant
-                      </p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
     </div>
   );
 }

@@ -1,14 +1,26 @@
-import type { Metadata } from 'next'
-import { Inter } from 'next/font/google'
+import type { Metadata, Viewport } from 'next'
+import { Source_Serif_4, Public_Sans } from 'next/font/google'
 import { PWAInstallPrompt } from '@/components/pwa-install-prompt'
 import AnalyticsTracker from '@/components/AnalyticsTracker'
 import './globals.css'
 
-const inter = Inter({ subsets: ['latin'] })
+const sourceSerif = Source_Serif_4({
+  subsets: ['latin'],
+  weight: ['500', '600', '700'],
+  variable: '--font-source-serif',
+  display: 'swap',
+})
+
+const publicSans = Public_Sans({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-public-sans',
+  display: 'swap',
+})
 
 export const metadata: Metadata = {
-  title: 'ATS Maker - Free ATS Style CV Builder',
-  description: 'Create professional ATS-friendly resumes with our free online CV builder',
+  title: 'ATS Maker - Free ATS Resume & Cover Letter Builder',
+  description: 'Create professional ATS-friendly resumes and cover letters with live paper preview, ATS scoring, and browser-local PDF or Word DOCX export.',
   manifest: '/atsmaker/manifest.json',
   icons: {
     icon: [
@@ -24,16 +36,15 @@ export const metadata: Metadata = {
     'apple-mobile-web-app-status-bar-style': 'default',
     'apple-mobile-web-app-title': 'ATS Maker',
     'application-name': 'ATS Maker',
-    'msapplication-TileColor': '#3b82f6',
+    'msapplication-TileColor': '#16181D',
     'msapplication-config': '/atsmaker/browserconfig.xml',
   },
 }
 
-export const viewport = {
+export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
-  themeColor: '#3b82f6',
+  themeColor: '#16181D',
 }
 
 export default function RootLayout({
@@ -42,8 +53,8 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en">
-      <body className={inter.className}>
+    <html lang="en" className={`${sourceSerif.variable} ${publicSans.variable}`}>
+      <body className="font-sans antialiased bg-white text-[#14171F]">
         <div className="min-h-screen bg-white">
           {children}
           <PWAInstallPrompt />

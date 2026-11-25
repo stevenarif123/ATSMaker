@@ -3,83 +3,98 @@
 import { useServiceWorker } from '@/lib/use-service-worker'
 import { useEffect, useState } from 'react'
 
-export function PWAInstallPrompt() {
-  const { isSupported, isReady, registration, update } = useServiceWorker()
-  const [showInstallPrompt, setShowInstallPrompt] = useState(false)
-  const [deferredPrompt, setDeferredPrompt] = useState<any>(null)
-  const [showUpdatePrompt, setShowUpdatePrompt] = useState(false)
+interface BeforeInstallPromptEvent extends Event {
+  readonly platforms: string[]
+  readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed'; platform: string }>
+  prompt: () => Promise<void>
+}
 
-  // Handle install prompt
+const DISMISS_STORAGE_KEY = 'atsmaker_pwa_dismissed_at'
+const DISMISS_DURATION_MS = 7 * 24 * 60 * 60 * 1000 // 7 days
+
+export function PWAInstallPrompt() {
+  const { isReady, hasUpdate, update } = useServiceWorker()
+  const [showInstallPrompt, setShowInstallPrompt] = useState(false)
+  const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null)
+  const [dismissedUpdate, setDismissedUpdate] = useState(false)
+
   useEffect(() => {
+    const isRecentlyDismissed = () => {
+      try {
+        const raw = localStorage.getItem(DISMISS_STORAGE_KEY)
+        if (!raw) return false
+        const elapsed = Date.now() - Number(raw)
+        return Number.isFinite(elapsed) && elapsed < DISMISS_DURATION_MS
+      } catch {
+        return false
+      }
+    }
+
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault()
-      setDeferredPrompt(e as any)
+      if (isRecentlyDismissed()) return
+      setDeferredPrompt(e as BeforeInstallPromptEvent)
       setShowInstallPrompt(true)
     }
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
-    
+
     return () => {
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
     }
   }, [])
 
-  // Handle update prompt
-  useEffect(() => {
-    if (registration) {
-      const handleUpdate = () => {
-        setShowUpdatePrompt(true)
-      }
-
-      registration.addEventListener('updatefound', handleUpdate)
-      
-      if (registration.active) {
-        registration.addEventListener('controllerchange', handleUpdate)
-      }
-      
-      return () => {
-        registration.removeEventListener('updatefound', handleUpdate)
-        registration.active?.removeEventListener('controllerchange', handleUpdate)
-      }
-    }
-  }, [registration])
-
   const handleInstallClick = async () => {
     if (!deferredPrompt) return
-    
-    deferredPrompt.prompt()
-    const { outcome } = await deferredPrompt.userChoice
+
+    await deferredPrompt.prompt()
+    await deferredPrompt.userChoice
     setDeferredPrompt(null)
     setShowInstallPrompt(false)
-    
-    console.log(`User response to the install prompt: ${outcome}`)
+  }
+
+  const handleDismissInstall = () => {
+    try {
+      localStorage.setItem(DISMISS_STORAGE_KEY, String(Date.now()))
+    } catch {
+      // Ignore storage errors
+    }
+    setShowInstallPrompt(false)
   }
 
   const handleUpdateClick = () => {
     update()
-    setShowUpdatePrompt(false)
+    setDismissedUpdate(true)
   }
 
   if (!isReady) return null
 
+  const showUpdateBanner = hasUpdate && !dismissedUpdate
+
   return (
     <>
-      {/* Install Prompt */}
       {showInstallPrompt && (
-        <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50">
-          <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 shadow-lg max-w-md">
-            <div className="flex items-center justify-between w-full">
-              <span className="text-blue-800">Install ATS Maker for a better experience!</span>
-              <div className="flex gap-2 ml-4">
-                <button 
-                  className="bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600 transition-colors"
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-sm z-50 animate-slide-up">
+          <div className="popover-surface rounded-xl p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-[#14171F]">Install ATS Maker</p>
+                <p className="text-xs text-[#4B5563] mt-0.5">
+                  Use offline anytime as a desktop or mobile app.
+                </p>
+              </div>
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                <button
+                  type="button"
                   onClick={handleInstallClick}
+                  className="btn btn-primary btn-sm"
                 >
                   Install
                 </button>
-                <button 
-                  className="text-gray-600 hover:text-gray-800 px-3 py-1 text-sm transition-colors"
-                  onClick={() => setShowInstallPrompt(false)}
+                <button
+                  type="button"
+                  onClick={handleDismissInstall}
+                  className="btn btn-ghost btn-sm"
                 >
                   Later
                 </button>
@@ -89,22 +104,26 @@ export function PWAInstallPrompt() {
         </div>
       )}
 
-      {/* Update Prompt */}
-      {showUpdatePrompt && (
-        <div className="fixed top-4 left-1/2 transform -translate-x-1/2 z-50">
-          <div className="bg-green-50 border border-green-200 rounded-lg p-4 shadow-lg max-w-md">
-            <div className="flex items-center justify-between w-full">
-              <span className="text-green-800">A new version is available!</span>
-              <div className="flex gap-2 ml-4">
-                <button 
-                  className="bg-green-500 text-white px-3 py-1 rounded text-sm hover:bg-green-600 transition-colors"
+      {showUpdateBanner && (
+        <div className="fixed bottom-4 right-4 left-4 sm:left-auto sm:max-w-sm z-50 animate-slide-up">
+          <div className="bg-[#ECFDF3] rounded-xl p-4 border border-[#B7E4C7] shadow-[0_12px_28px_rgba(15,23,42,0.12)]">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-semibold text-[#157347]">Update available</p>
+                <p className="text-xs text-[#157347] mt-0.5">Refresh to load the latest version.</p>
+              </div>
+              <div className="flex items-center gap-1.5 flex-shrink-0">
+                <button
+                  type="button"
                   onClick={handleUpdateClick}
+                  className="btn btn-success btn-sm"
                 >
-                  Update Now
+                  Update
                 </button>
-                <button 
-                  className="text-gray-600 hover:text-gray-800 px-3 py-1 text-sm transition-colors"
-                  onClick={() => setShowUpdatePrompt(false)}
+                <button
+                  type="button"
+                  onClick={() => setDismissedUpdate(true)}
+                  className="btn btn-ghost btn-sm"
                 >
                   Later
                 </button>

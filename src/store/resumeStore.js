@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+const generateId = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
 const resumeTemplate = {
   personalInfo: {
     fullName: '',
@@ -26,8 +31,8 @@ const resumeTemplate = {
   jobDescription: ''
 };
 
-const createDefaultResume = (name = 'Resume') => ({
-  id: 'default',
+const createDefaultResume = (name = 'Resume', id = 'default') => ({
+  id,
   name,
   ...resumeTemplate,
   createdAt: new Date().toISOString(),
@@ -45,7 +50,7 @@ export const useResumeStore = create(
       // Helper to get active resume
       getActiveResume: () => {
         const state = get();
-        return state.versions[state.activeResumeId];
+        return state.versions[state.activeResumeId] || Object.values(state.versions)[0];
       },
 
       // Helper to update active resume
@@ -114,7 +119,7 @@ export const useResumeStore = create(
       // Experience
       addExperience: (experience) => {
         get().setActiveResume((resume) => ({
-          experience: [...resume.experience, { ...experience, id: Date.now().toString() }]
+          experience: [...resume.experience, { ...experience, id: generateId() }]
         }));
       },
 
@@ -139,7 +144,7 @@ export const useResumeStore = create(
       // Education
       addEducation: (education) => {
         get().setActiveResume((resume) => ({
-          education: [...resume.education, { ...education, id: Date.now().toString() }]
+          education: [...resume.education, { ...education, id: generateId() }]
         }));
       },
 
@@ -160,7 +165,7 @@ export const useResumeStore = create(
       // Skills
       addSkill: (skill) => {
         get().setActiveResume((resume) => ({
-          skills: [...resume.skills, { ...skill, id: Date.now().toString() }]
+          skills: [...resume.skills, { ...skill, id: generateId() }]
         }));
       },
 
@@ -181,7 +186,7 @@ export const useResumeStore = create(
       // Projects
       addProject: (project) => {
         get().setActiveResume((resume) => ({
-          projects: [...resume.projects, { ...project, id: Date.now().toString() }]
+          projects: [...resume.projects, { ...project, id: generateId() }]
         }));
       },
 
@@ -202,7 +207,7 @@ export const useResumeStore = create(
       // Certifications
       addCertification: (certification) => {
         get().setActiveResume((resume) => ({
-          certifications: [...resume.certifications, { ...certification, id: Date.now().toString() }]
+          certifications: [...resume.certifications, { ...certification, id: generateId() }]
         }));
       },
 
@@ -223,7 +228,7 @@ export const useResumeStore = create(
       // Languages
       addLanguage: (language) => {
         get().setActiveResume((resume) => ({
-          languages: [...resume.languages, { ...language, id: Date.now().toString() }]
+          languages: [...resume.languages, { ...language, id: generateId() }]
         }));
       },
 
@@ -244,7 +249,7 @@ export const useResumeStore = create(
       // Links
       addLink: (link) => {
         get().setActiveResume((resume) => ({
-          links: [...resume.links, { ...link, id: Date.now().toString() }]
+          links: [...resume.links, { ...link, id: generateId() }]
         }));
       },
 
@@ -265,7 +270,7 @@ export const useResumeStore = create(
       // Custom Sections
       addCustomSection: (section) => {
         get().setActiveResume((resume) => ({
-          customSections: [...resume.customSections, { ...section, id: Date.now().toString() }]
+          customSections: [...resume.customSections, { ...section, id: generateId() }]
         }));
       },
 
@@ -285,7 +290,7 @@ export const useResumeStore = create(
 
       // Version Management
       createVersion: (name = 'New Resume') => {
-        const newId = Date.now().toString();
+        const newId = generateId();
         const newResume = {
           id: newId,
           name,
@@ -307,9 +312,12 @@ export const useResumeStore = create(
         set((state) => {
           const source = state.versions[sourceId || state.activeResumeId];
           if (!source) return state;
-          const newId = Date.now().toString();
+          const newId = generateId();
+          const cloned = typeof structuredClone === 'function'
+            ? structuredClone(source)
+            : JSON.parse(JSON.stringify(source));
           const duplicate = {
-            ...source,
+            ...cloned,
             id: newId,
             name: `${source.name} (copy)`,
             createdAt: new Date().toISOString(),
@@ -348,7 +356,8 @@ export const useResumeStore = create(
             return state;
           }
 
-          const { [resumeId]: _, ...remainingVersions } = state.versions;
+          const remainingVersions = { ...state.versions };
+          delete remainingVersions[resumeId];
           const newActiveId = state.activeResumeId === resumeId
             ? versionIds.find(id => id !== resumeId)
             : state.activeResumeId;
@@ -370,24 +379,15 @@ export const useResumeStore = create(
         });
       },
 
-      addCustomSection: (section) => set((state) => ({
-        customSections: [...state.customSections, { ...section, id: Date.now().toString() }]
-      })),
-      
-      updateCustomSection: (id, updates) => set((state) => ({
-        customSections: state.customSections.map(section => 
-          section.id === id ? { ...section, ...updates } : section
-        )
-      })),
-      
-      deleteCustomSection: (id) => set((state) => ({
-        customSections: state.customSections.filter(section => section.id !== id)
-      })),
-      
       // Template
-      setTemplate: (template) => set({ template }),
+      setTemplate: (template) => {
+        get().setActiveResume({ template });
+      },
+
       // Job Description
-      setJobDescription: (description) => set({ jobDescription: description }),
+      setJobDescription: (description) => {
+        get().setActiveResume({ jobDescription: description });
+      },
       
       // Import/Export
       importResume: (data) => {
@@ -468,7 +468,10 @@ export const useResumeStore = create(
         set((state) => ({
           versions: {
             ...state.versions,
-            [state.activeResumeId]: createDefaultResume(state.versions[state.activeResumeId]?.name || 'My Resume')
+            [state.activeResumeId]: createDefaultResume(
+              state.versions[state.activeResumeId]?.name || 'My Resume',
+              state.activeResumeId
+            )
           }
         }));
       },
@@ -491,7 +494,7 @@ export const useResumeStore = create(
       name: 'resume-storage',
       storage: createJSONStorage(() => localStorage),
       version: 1,
-      migrate: (persistedState, version) => {
+      migrate: (persistedState) => {
         if (!persistedState) {
           return {
             versions: {
@@ -539,7 +542,9 @@ export const useResumeStore = create(
       skipHydration: true,
       // Ensure hydration happens correctly on client
       onRehydrateStorage: () => (state) => {
-        console.log('Resume store rehydrated:', state?.versions ? Object.keys(state.versions).length + ' versions' : 'no data');
+        if (process.env.NODE_ENV === 'development') {
+          console.log('Resume store rehydrated:', state?.versions ? Object.keys(state.versions).length + ' versions' : 'no data');
+        }
       }
     }
   )

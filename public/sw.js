@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ats-maker-v3';
+const CACHE_NAME = 'ats-maker-v4';
 const urlsToCache = [
   '/atsmaker/manifest.json',
 ];
@@ -6,26 +6,29 @@ const urlsToCache = [
 // Install event - cache resources
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => {
-        console.log('Opened cache');
-        return Promise.allSettled(
-          urlsToCache.map(url => cache.add(url).catch(err => console.log('Failed to cache:', url)))
-        );
-      })
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(urlsToCache.map((url) => cache.add(url)))
+    )
   );
   self.skipWaiting();
+});
+
+// Handle client skipWaiting message
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+  }
 });
 
 // Fetch event - network first, skip caching during development
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
-  
+
   // Skip external requests (third-party APIs, CDNs, Firestore, etc.)
   if (url.origin !== self.location.origin) {
     return;
   }
-  
+
   // Skip internal Next.js requests, HMR, and development endpoints
   if (
     url.pathname.startsWith('/_next') ||
@@ -53,25 +56,26 @@ self.addEventListener('fetch', (event) => {
         }
         return response;
       })
-      .catch(() => {
-        // Fallback to cache when offline
-        return caches.match(event.request);
+      .catch(async () => {
+        // Fallback to cache when offline; always return a valid Response
+        const cached = await caches.match(event.request);
+        return cached || Response.error();
       })
   );
 });
 
-// Activate event - clean up old caches
+// Activate event - clean up old caches and claim clients
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            console.log('Deleting old cache:', cacheName);
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    })
+    caches
+      .keys()
+      .then((cacheNames) =>
+        Promise.all(
+          cacheNames
+            .filter((cacheName) => cacheName !== CACHE_NAME)
+            .map((cacheName) => caches.delete(cacheName))
+        )
+      )
+      .then(() => self.clients.claim())
   );
 });

@@ -1,5 +1,5 @@
 ﻿import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, convertInchesToTwip, BorderStyle } from 'docx';
-import { normalizeText, formatDateRange, formatLocation, generateFilename } from './templateMetadata.js';
+import { normalizeText, formatDateRange, generateFilename, formatLocalDate } from './templateMetadata.js';
 import { TEMPLATE_CONFIGS } from './templateConfig.js';
 import { trackAction, ACTIONS } from './analytics';
 
@@ -9,6 +9,25 @@ const hexToDocxColor = (hex) => {
   return hex.replace('#', '');
 };
 
+const formatUrl = (url, type) => {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://')) return url;
+  if (type === 'linkedin') return `https://linkedin.com/in/${url}`;
+  if (type === 'github') return `https://github.com/${url}`;
+  return `https://${url}`;
+};
+
+const downloadBlob = (blob, filename) => {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+};
+
 // ATS-friendly DOCX export using docx library
 export const exportToDOCX = async (element, filename = 'resume.docx', resumeData) => {
   try {
@@ -16,7 +35,6 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
       throw new Error('Resume data not provided');
     }
 
-    // Safely extract data with defaults
     const personalInfo = resumeData.personalInfo || {};
     const experience = resumeData.experience || [];
     const education = resumeData.education || [];
@@ -27,17 +45,17 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
     const links = resumeData.links || [];
     const customSections = resumeData.customSections || [];
     const template = resumeData.template || 'classic';
-    
+
     const config = TEMPLATE_CONFIGS[template] || TEMPLATE_CONFIGS.classic;
     const accentHex = hexToDocxColor(config.accentColor);
     const textHex = hexToDocxColor(config.text);
     const textDarkHex = hexToDocxColor(config.textDark);
     const textMutedHex = hexToDocxColor(config.textMuted);
-    
+    const useAccentTitles = template === 'modern' || config.sectionStyle === 'colorbar';
+
     const children = [];
-    
+
     // ============ HEADER ============
-    // Name
     children.push(
       new Paragraph({
         children: [
@@ -53,12 +71,11 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
       })
     );
 
-    // Contact Info
     const contactParts = [];
     if (personalInfo.email) contactParts.push(personalInfo.email);
     if (personalInfo.phone) contactParts.push(personalInfo.phone);
     if (personalInfo.location) contactParts.push(personalInfo.location);
-    
+
     if (contactParts.length > 0) {
       children.push(
         new Paragraph({
@@ -75,21 +92,11 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
       );
     }
 
-    // Links (LinkedIn & GitHub)
     const linkParts = [];
-    if (personalInfo.linkedin) {
-      const linkedinUrl = personalInfo.linkedin.startsWith('http') 
-        ? personalInfo.linkedin 
-        : `https://linkedin.com/in/${personalInfo.linkedin}`;
-      linkParts.push(linkedinUrl);
-    }
-    if (personalInfo.github) {
-      const githubUrl = personalInfo.github.startsWith('http') 
-        ? personalInfo.github 
-        : `https://github.com/${personalInfo.github}`;
-      linkParts.push(githubUrl);
-    }
-    
+    if (personalInfo.website) linkParts.push(formatUrl(personalInfo.website, 'website'));
+    if (personalInfo.linkedin) linkParts.push(formatUrl(personalInfo.linkedin, 'linkedin'));
+    if (personalInfo.github) linkParts.push(formatUrl(personalInfo.github, 'github'));
+
     if (linkParts.length > 0) {
       children.push(
         new Paragraph({
@@ -107,7 +114,6 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
       );
     }
 
-    // Divider line
     children.push(
       new Paragraph({
         children: [new TextRun({ text: '' })],
@@ -122,14 +128,13 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
       })
     );
 
-    // ============ PROFESSIONAL SUMMARY ============
-    if (personalInfo.summary) {
+    const addSectionHeading = (title) => {
       children.push(
         new Paragraph({
           children: [
             new TextRun({
-              text: 'PROFESSIONAL SUMMARY',
-              color: template === 'modern' ? accentHex : textDarkHex,
+              text: title,
+              color: useAccentTitles ? accentHex : textDarkHex,
               bold: true,
               size: 22,
             }),
@@ -138,7 +143,11 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
           spacing: { after: 200 },
         })
       );
-      
+    };
+
+    // ============ PROFESSIONAL SUMMARY ============
+    if (personalInfo.summary) {
+      addSectionHeading('PROFESSIONAL SUMMARY');
       children.push(
         new Paragraph({
           children: [
@@ -154,24 +163,9 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
     }
 
     // ============ EXPERIENCE ============
-    if (experience && experience.length > 0) {
-      children.push(
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: 'PROFESSIONAL EXPERIENCE',
-              color: template === 'modern' ? accentHex : textDarkHex,
-              bold: true,
-              size: 22,
-            }),
-          ],
-          heading: HeadingLevel.HEADING_2,
-          spacing: { after: 200 },
-        })
-      );
-
+    if (experience.length > 0) {
+      addSectionHeading('PROFESSIONAL EXPERIENCE');
       experience.forEach((exp) => {
-        // Job Title and Date
         children.push(
           new Paragraph({
             children: [
@@ -190,8 +184,7 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             spacing: { after: 200 },
           })
         );
-        
-        // Company and Location
+
         const companyLocation = [exp.company, exp.location].filter(Boolean).join(', ');
         if (companyLocation) {
           children.push(
@@ -208,16 +201,15 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             })
           );
         }
-        
-        // Bullet points
+
         if (exp.bullets && exp.bullets.length > 0) {
-          exp.bullets.forEach(bullet => {
+          exp.bullets.forEach((bullet) => {
             if (bullet && bullet.trim()) {
               children.push(
                 new Paragraph({
                   children: [
                     new TextRun({
-                      text: `â€¢ ${normalizeText(bullet)}`,
+                      text: `\u2022 ${normalizeText(bullet)}`,
                       color: textHex,
                       size: 20,
                     }),
@@ -228,7 +220,7 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             }
           });
         }
-        
+
         children.push(
           new Paragraph({
             children: [new TextRun({ text: '' })],
@@ -239,24 +231,9 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
     }
 
     // ============ EDUCATION ============
-    if (education && education.length > 0) {
-      children.push(
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: 'EDUCATION',
-              color: template === 'modern' ? accentHex : textDarkHex,
-              bold: true,
-              size: 22,
-            }),
-          ],
-          heading: HeadingLevel.HEADING_2,
-          spacing: { after: 200 },
-        })
-      );
-
+    if (education.length > 0) {
+      addSectionHeading('EDUCATION');
       education.forEach((edu) => {
-        // Degree and Date
         children.push(
           new Paragraph({
             children: [
@@ -275,11 +252,10 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             spacing: { after: 200 },
           })
         );
-        
-        // School, Location, GPA
+
         let schoolInfo = [edu.school, edu.location].filter(Boolean).join(', ');
         if (edu.gpa) schoolInfo += ` | GPA: ${edu.gpa}`;
-        
+
         if (schoolInfo) {
           children.push(
             new Paragraph({
@@ -294,7 +270,7 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             })
           );
         }
-        
+
         children.push(
           new Paragraph({
             children: [new TextRun({ text: '' })],
@@ -305,23 +281,9 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
     }
 
     // ============ SKILLS ============
-    if (skills && skills.length > 0) {
-      children.push(
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: 'SKILLS',
-              color: template === 'modern' ? accentHex : textDarkHex,
-              bold: true,
-              size: 22,
-            }),
-          ],
-          heading: HeadingLevel.HEADING_2,
-          spacing: { after: 200 },
-        })
-      );
-      
-      const skillsText = skills.map(s => s.name).filter(Boolean).join('  â€¢  ');
+    if (skills.length > 0) {
+      addSectionHeading('SKILLS');
+      const skillsText = skills.map((s) => s.name).filter(Boolean).join('  \u2022  ');
       children.push(
         new Paragraph({
           children: [
@@ -337,24 +299,9 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
     }
 
     // ============ PROJECTS ============
-    if (projects && projects.length > 0) {
-      children.push(
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: 'PROJECTS',
-              color: template === 'modern' ? accentHex : textDarkHex,
-              bold: true,
-              size: 22,
-            }),
-          ],
-          heading: HeadingLevel.HEADING_2,
-          spacing: { after: 200 },
-        })
-      );
-
+    if (projects.length > 0) {
+      addSectionHeading('PROJECTS');
       projects.forEach((project) => {
-        // Project Name and URL
         const projectChildren = [
           new TextRun({
             text: project.name || '',
@@ -363,7 +310,7 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             size: 20,
           }),
         ];
-        
+
         if (project.url) {
           projectChildren.push(
             new TextRun({
@@ -374,15 +321,14 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             })
           );
         }
-        
+
         children.push(
           new Paragraph({
             children: projectChildren,
             spacing: { after: 200 },
           })
         );
-        
-        // Description
+
         if (project.description) {
           children.push(
             new Paragraph({
@@ -397,8 +343,7 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             })
           );
         }
-        
-        // Technologies
+
         if (project.technologies && project.technologies.length > 0) {
           children.push(
             new Paragraph({
@@ -414,7 +359,7 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             })
           );
         }
-        
+
         children.push(
           new Paragraph({
             children: [new TextRun({ text: '' })],
@@ -425,24 +370,9 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
     }
 
     // ============ CERTIFICATIONS ============
-    if (certifications && certifications.length > 0) {
-      children.push(
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: 'CERTIFICATIONS',
-              color: template === 'modern' ? accentHex : textDarkHex,
-              bold: true,
-              size: 22,
-            }),
-          ],
-          heading: HeadingLevel.HEADING_2,
-          spacing: { after: 200 },
-        })
-      );
-
+    if (certifications.length > 0) {
+      addSectionHeading('CERTIFICATIONS');
       certifications.forEach((cert) => {
-        // Certification Name and Date
         const certChildren = [
           new TextRun({
             text: cert.name || '',
@@ -451,7 +381,7 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             size: 20,
           }),
         ];
-        
+
         if (cert.date) {
           certChildren.push(
             new TextRun({
@@ -461,15 +391,14 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             })
           );
         }
-        
+
         children.push(
           new Paragraph({
             children: certChildren,
             spacing: { after: 200 },
           })
         );
-        
-        // Issuer
+
         if (cert.issuer) {
           children.push(
             new Paragraph({
@@ -484,8 +413,7 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             })
           );
         }
-        
-        // URL
+
         if (cert.url) {
           children.push(
             new Paragraph({
@@ -501,7 +429,7 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             })
           );
         }
-        
+
         children.push(
           new Paragraph({
             children: [new TextRun({ text: '' })],
@@ -512,23 +440,12 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
     }
 
     // ============ LANGUAGES ============
-    if (languages && languages.length > 0) {
-      children.push(
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: 'LANGUAGES',
-              color: template === 'modern' ? accentHex : textDarkHex,
-              bold: true,
-              size: 22,
-            }),
-          ],
-          heading: HeadingLevel.HEADING_2,
-          spacing: { after: 200 },
-        })
-      );
-      
-      const langText = languages.map(l => l.level ? `${l.name} (${l.level})` : l.name).filter(Boolean).join('  â€¢  ');
+    if (languages.length > 0) {
+      addSectionHeading('LANGUAGES');
+      const langText = languages
+        .map((l) => (l.level ? `${l.name} (${l.level})` : l.name))
+        .filter(Boolean)
+        .join('  \u2022  ');
       children.push(
         new Paragraph({
           children: [
@@ -544,22 +461,8 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
     }
 
     // ============ LINKS ============
-    if (links && links.length > 0) {
-      children.push(
-        new Paragraph({
-          children: [
-            new TextRun({
-              text: 'LINKS',
-              color: template === 'modern' ? accentHex : textDarkHex,
-              bold: true,
-              size: 22,
-            }),
-          ],
-          heading: HeadingLevel.HEADING_2,
-          spacing: { after: 200 },
-        })
-      );
-      
+    if (links.length > 0) {
+      addSectionHeading('LINKS');
       links.forEach((link) => {
         children.push(
           new Paragraph({
@@ -584,23 +487,10 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
     }
 
     // ============ CUSTOM SECTIONS ============
-    if (customSections && customSections.length > 0) {
-      customSections.forEach(section => {
-        children.push(
-          new Paragraph({
-            children: [
-              new TextRun({
-                text: (section.title || 'ADDITIONAL').toUpperCase(),
-                color: template === 'modern' ? accentHex : textDarkHex,
-                bold: true,
-                size: 22,
-              }),
-            ],
-            heading: HeadingLevel.HEADING_2,
-            spacing: { after: 200 },
-          })
-        );
-        
+    if (customSections.length > 0) {
+      customSections.forEach((section) => {
+        addSectionHeading((section.title || 'ADDITIONAL').toUpperCase());
+
         if (section.content) {
           children.push(
             new Paragraph({
@@ -615,27 +505,29 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
             })
           );
         }
-        
+
         if (section.items && section.items.length > 0) {
-          section.items.forEach(item => {
-            children.push(
-              new Paragraph({
-                children: [
-                  new TextRun({
-                    text: `â€¢ ${normalizeText(item)}`,
-                    color: textHex,
-                    size: 20,
-                  }),
-                ],
-                spacing: { after: 200 },
-              })
-            );
+          section.items.forEach((item) => {
+            const itemText = typeof item === 'string' ? item : item?.text || item?.name || '';
+            if (itemText && itemText.trim()) {
+              children.push(
+                new Paragraph({
+                  children: [
+                    new TextRun({
+                      text: `\u2022 ${normalizeText(itemText)}`,
+                      color: textHex,
+                      size: 20,
+                    }),
+                  ],
+                  spacing: { after: 200 },
+                })
+              );
+            }
           });
         }
       });
     }
 
-    // Create document
     const doc = new Document({
       sections: [
         {
@@ -654,24 +546,199 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
       ],
     });
 
-    // Generate and download the file
-    const buffer = await Packer.toBuffer(doc);
-    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
-    
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = generateFilename(personalInfo.fullName, '', 'docx');
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    
-    // Track DOCX export
-    trackAction(ACTIONS.DOCX_EXPORT, { type: 'resume', template: template });
-    
+    const blob = await Packer.toBlob(doc);
+    const outName = generateFilename(
+      personalInfo.fullName || (filename || 'Resume').replace(/\.docx$/i, ''),
+      '',
+      'docx'
+    );
+    downloadBlob(blob, outName);
+
+    trackAction(ACTIONS.DOCX_EXPORT, { type: 'resume', template });
   } catch (error) {
     console.error('DOCX export failed:', error);
     throw error;
+  }
+};
+
+// Cover Letter DOCX Export
+export const exportCoverLetterToDOCX = async (
+  filename = 'cover-letter.docx',
+  coverLetterData,
+  personalInfo = {}
+) => {
+  try {
+    if (!coverLetterData) {
+      throw new Error('Cover letter data not provided');
+    }
+
+    const children = [];
+
+    if (personalInfo.fullName) {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: personalInfo.fullName,
+              bold: true,
+              size: 24,
+            }),
+          ],
+          spacing: { after: 100 },
+        })
+      );
+    }
+
+    const contactParts = [];
+    if (personalInfo.email) contactParts.push(personalInfo.email);
+    if (personalInfo.phone) contactParts.push(personalInfo.phone);
+    if (personalInfo.location) contactParts.push(personalInfo.location);
+    if (personalInfo.website) contactParts.push(formatUrl(personalInfo.website, 'website'));
+
+    if (contactParts.length > 0) {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: contactParts.join(' | '),
+              size: 20,
+              color: '555555',
+            }),
+          ],
+          spacing: { after: 400 },
+        })
+      );
+    }
+
+    if (coverLetterData.date) {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: formatLocalDate(coverLetterData.date),
+              size: 22,
+            }),
+          ],
+          spacing: { after: 400 },
+        })
+      );
+    }
+
+    if (coverLetterData.recipientName) {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: coverLetterData.recipientName,
+              size: 22,
+            }),
+          ],
+          spacing: { after: 100 },
+        })
+      );
+    }
+
+    if (coverLetterData.company) {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: coverLetterData.company,
+              size: 22,
+            }),
+          ],
+          spacing: { after: 400 },
+        })
+      );
+    }
+
+    children.push(
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: coverLetterData.salutation || 'Dear Hiring Manager,',
+            size: 22,
+          }),
+        ],
+        spacing: { after: 300 },
+      })
+    );
+
+    if (coverLetterData.bodyParagraphs && coverLetterData.bodyParagraphs.length > 0) {
+      coverLetterData.bodyParagraphs.forEach((paragraph) => {
+        if (paragraph.text && paragraph.text.trim()) {
+          children.push(
+            new Paragraph({
+              children: [
+                new TextRun({
+                  text: paragraph.text.trim(),
+                  size: 22,
+                }),
+              ],
+              spacing: { after: 300, line: 360 },
+              alignment: AlignmentType.JUSTIFIED,
+            })
+          );
+        }
+      });
+    }
+
+    children.push(
+      new Paragraph({
+        children: [
+          new TextRun({
+            text: coverLetterData.closing || 'Sincerely,',
+            size: 22,
+          }),
+        ],
+        spacing: { before: 400, after: 600 },
+      })
+    );
+
+    if (coverLetterData.signature) {
+      children.push(
+        new Paragraph({
+          children: [
+            new TextRun({
+              text: coverLetterData.signature,
+              size: 22,
+            }),
+          ],
+        })
+      );
+    }
+
+    const doc = new Document({
+      sections: [
+        {
+          properties: {
+            page: {
+              margin: {
+                top: convertInchesToTwip(1),
+                right: convertInchesToTwip(1),
+                bottom: convertInchesToTwip(1),
+                left: convertInchesToTwip(1),
+              },
+            },
+          },
+          children,
+        },
+      ],
+    });
+
+    const blob = await Packer.toBlob(doc);
+    const outName = generateFilename(
+      coverLetterData.company || (filename || 'Cover_Letter').replace(/\.docx$/i, ''),
+      '',
+      'docx'
+    );
+    downloadBlob(blob, outName);
+
+    trackAction(ACTIONS.DOCX_EXPORT, { type: 'cover_letter' });
+
+    return true;
+  } catch (error) {
+    console.error('Error exporting cover letter DOCX:', error);
+    throw new Error('Failed to export DOCX: ' + error.message);
   }
 };

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { useResumeStore } from '../../store/resumeStore';
 
 export default function VersionManager({ onClose }) {
@@ -8,7 +8,6 @@ export default function VersionManager({ onClose }) {
   const [editingName, setEditingName] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
 
-  // Access state directly to avoid infinite loops
   const versionsMap = useResumeStore((s) => s.versions);
   const activeResumeId = useResumeStore((s) => s.activeResumeId);
   const switchVersion = useResumeStore((s) => s.switchVersion);
@@ -17,13 +16,21 @@ export default function VersionManager({ onClose }) {
   const duplicateVersion = useResumeStore((s) => s.duplicateVersion);
   const createVersion = useResumeStore((s) => s.createVersion);
 
-  // Convert versions object to array using useMemo - sort by createdAt for consistent ordering
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onClose]);
+
   const versions = useMemo(() => {
     const arr = Object.entries(versionsMap || {}).map(([id, version]) => ({
       ...version,
-      id // Ensure ID is always present
+      id,
     }));
-    // Sort by createdAt to maintain consistent order
     return arr.sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
   }, [versionsMap]);
 
@@ -41,11 +48,7 @@ export default function VersionManager({ onClose }) {
   };
 
   const handleDeleteConfirm = (id) => {
-    const versionCount = versions.length;
-    if (versionCount <= 1) {
-      alert('Cannot delete the last resume version');
-      return;
-    }
+    if (versions.length <= 1) return;
     deleteVersion(id);
     setConfirmDeleteId(null);
   };
@@ -56,50 +59,55 @@ export default function VersionManager({ onClose }) {
       day: 'numeric',
       year: 'numeric',
       hour: '2-digit',
-      minute: '2-digit'
+      minute: '2-digit',
     });
   };
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="sticky top-0 bg-white border-b border-slate-200 p-6 flex items-center justify-between">
+    <div
+      className="modal-overlay"
+      onClick={onClose}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="version-manager-title"
+    >
+      <div
+        className="popover-surface rounded-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto animate-slide-up custom-scrollbar"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="sticky top-0 bg-white border-b border-[#E2E5EA] px-6 py-4 flex items-center justify-between z-10">
           <div>
-            <h2 className="text-2xl font-bold text-slate-900">Resume Versions</h2>
-            <p className="text-sm text-slate-500 mt-1">Manage your resume versions</p>
+            <h2 id="version-manager-title" className="text-lg font-semibold text-[#14171F]">
+              Resume Versions
+            </h2>
+            <p className="text-xs text-[#4B5563] mt-0.5">
+              Keep tailored resume versions for different roles
+            </p>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="text-slate-400 hover:text-slate-600 transition-colors"
+            className="text-[#4B5563] hover:text-[#14171F] hover:bg-[#F6F7F9] p-2 rounded-lg transition-colors"
+            aria-label="Close modal"
           >
-            <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
 
-        {/* Storage Warning */}
-        <div className="mx-6 mt-4 p-4 bg-amber-50 border border-amber-200 rounded-lg">
-          <div className="flex gap-3">
-            <svg className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-            </svg>
-            <div>
-              <p className="text-sm font-medium text-amber-800">Local Storage Notice</p>
-              <p className="text-xs text-amber-700 mt-1">
-                Your resumes are saved in your browser's local storage. They will be deleted if you clear your browser data, 
-                use incognito/private mode, or switch browsers. <strong>Export your resumes as JSON files regularly</strong> to avoid losing your work.
-              </p>
-            </div>
-          </div>
+        <div className="mx-6 mt-5 p-4 bg-[#FEFCE8] border border-[#FDE047] rounded-lg">
+          <p className="text-sm font-semibold text-[#854D0E]">Local Storage Notice</p>
+          <p className="text-xs text-[#854D0E] mt-1 leading-relaxed">
+            Resumes are stored in your browser. Clearing browser site data removes them.{' '}
+            <strong>Save JSON backups regularly</strong> from the File menu.
+          </p>
         </div>
 
-        {/* Content */}
         <div className="p-6">
-          {/* Create New Button */}
-          <div className="mb-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
             <button
+              type="button"
               onClick={() => createVersion()}
               className="btn btn-primary btn-sm"
             >
@@ -108,123 +116,132 @@ export default function VersionManager({ onClose }) {
               </svg>
               Create New Version
             </button>
+            {versions.length <= 1 && (
+              <span className="text-xs text-[#4B5563]">At least 1 version is required</span>
+            )}
           </div>
 
-          {/* Versions Grid */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {versions.length === 0 ? (
               <div className="col-span-full text-center py-12">
-                <p className="text-slate-500">No resume versions yet</p>
+                <p className="text-[#4B5563]">No resume versions yet</p>
               </div>
             ) : (
-              versions.map((version) => (
-                <div
-                  key={version.id}
-                  className={`border-2 rounded-lg p-4 transition-all ${
-                    activeResumeId === version.id
-                      ? 'border-blue-500 bg-blue-50'
-                      : 'border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  {/* Version Name */}
-                  <div className="mb-3">
-                    {editingId === version.id ? (
-                      <div className="flex gap-2">
-                        <input
-                          type="text"
-                          value={editingName}
-                          onChange={(e) => setEditingName(e.target.value)}
-                          className="input input-sm input-bordered flex-1"
-                          autoFocus
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              handleSaveRename(version.id);
-                            } else if (e.key === 'Escape') {
-                              setEditingId(null);
-                            }
-                          }}
-                        />
-                        <button
-                          onClick={() => handleSaveRename(version.id)}
-                          className="btn btn-sm btn-success"
-                        >
-                          ✓
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <h3 className="font-semibold text-slate-900">{version.name}</h3>
-                          {activeResumeId === version.id && (
-                            <span className="inline-block mt-1 px-2 py-1 text-xs font-medium bg-blue-100 text-blue-700 rounded">
+              versions.map((version) => {
+                const isActive = activeResumeId === version.id;
+                return (
+                  <div
+                    key={version.id}
+                    className={`border rounded-lg p-4 transition-colors ${
+                      isActive
+                        ? 'border-[#C6411E] bg-[#FDF2EE]'
+                        : 'border-[#E2E5EA] bg-[#F6F7F9]'
+                    }`}
+                  >
+                    <div className="mb-2.5">
+                      {editingId === version.id ? (
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={editingName}
+                            onChange={(e) => setEditingName(e.target.value)}
+                            className="form-input py-1.5 text-sm flex-1"
+                            aria-label="Version name"
+                            autoFocus
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                handleSaveRename(version.id);
+                              } else if (e.key === 'Escape') {
+                                e.stopPropagation();
+                                setEditingId(null);
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleSaveRename(version.id)}
+                            className="btn btn-sm btn-success"
+                            aria-label="Save name"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-start justify-between gap-2">
+                          <h3 className="font-semibold text-sm text-[#14171F]">{version.name}</h3>
+                          {isActive && (
+                            <span className="px-2 py-0.5 text-xs font-semibold bg-[#C6411E] text-white rounded">
                               Active
                             </span>
                           )}
                         </div>
-                      </div>
-                    )}
-                  </div>
+                      )}
+                    </div>
 
-                  {/* Timestamp */}
-                  <p className="text-xs text-slate-500 mb-4">
-                    Last updated: {formatDate(version.updatedAt)}
-                  </p>
+                    <p className="text-xs text-[#4B5563] mb-4 tabular-nums-ui">
+                      Updated: {formatDate(version.updatedAt)}
+                    </p>
 
-                  {/* Actions */}
-                  <div className="flex gap-2 flex-wrap">
-                    {activeResumeId !== version.id && (
+                    <div className="flex gap-2 flex-wrap">
+                      {!isActive && (
+                        <button
+                          type="button"
+                          onClick={() => switchVersion(version.id)}
+                          className="btn btn-sm btn-dark text-xs"
+                        >
+                          Switch
+                        </button>
+                      )}
                       <button
-                        onClick={() => switchVersion(version.id)}
+                        type="button"
+                        onClick={() => handleRename(version.id, version.name)}
                         className="btn btn-sm btn-outline text-xs"
                       >
-                        Switch
+                        Rename
                       </button>
-                    )}
-                    <button
-                      onClick={() => handleRename(version.id, version.name)}
-                      className="btn btn-sm btn-outline text-xs"
-                    >
-                      Rename
-                    </button>
-                    <button
-                      onClick={() => duplicateVersion(version.id)}
-                      className="btn btn-sm btn-outline text-xs"
-                    >
-                      Duplicate
-                    </button>
-                    <button
-                      onClick={() => setConfirmDeleteId(version.id)}
-                      className="btn btn-sm btn-outline btn-error text-xs"
-                      disabled={versions.length === 1}
-                    >
-                      Delete
-                    </button>
-                  </div>
-
-                  {/* Delete Confirmation */}
-                  {confirmDeleteId === version.id && (
-                    <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded">
-                      <p className="text-sm text-red-700 mb-3">
-                        Are you sure? This cannot be undone.
-                      </p>
-                      <div className="flex gap-2">
-                        <button
-                          onClick={() => handleDeleteConfirm(version.id)}
-                          className="btn btn-sm btn-error text-xs"
-                        >
-                          Delete
-                        </button>
-                        <button
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="btn btn-sm btn-outline text-xs"
-                        >
-                          Cancel
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={() => duplicateVersion(version.id)}
+                        className="btn btn-sm btn-outline text-xs"
+                      >
+                        Duplicate
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteId(version.id)}
+                        className="btn btn-sm btn-ghost text-[#B91C1C] hover:bg-[#FEF2F2] text-xs"
+                        disabled={versions.length <= 1}
+                      >
+                        Delete
+                      </button>
                     </div>
-                  )}
-                </div>
-              ))
+
+                    {confirmDeleteId === version.id && (
+                      <div className="mt-4 pt-3 border-t border-[#E2E5EA]">
+                        <p className="text-xs text-[#B91C1C] font-medium mb-2.5">
+                          Delete &ldquo;{version.name}&rdquo;? This cannot be undone.
+                        </p>
+                        <div className="flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteConfirm(version.id)}
+                            className="btn btn-sm btn-error text-xs"
+                          >
+                            Delete
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="btn btn-sm btn-outline text-xs"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
             )}
           </div>
         </div>

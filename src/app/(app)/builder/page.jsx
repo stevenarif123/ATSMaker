@@ -1,6 +1,6 @@
-'use client'
+'use client';
 
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { DndContext } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, arrayMove } from '@dnd-kit/sortable';
@@ -8,6 +8,8 @@ import { useResumeStore } from '../../../store/resumeStore';
 import { exportToPDF, exportToJSON } from '../../../lib/pdfExport';
 import { exportToDOCX } from '../../../lib/docxExport';
 import { calculateATSScore } from '../../../lib/atsScoring';
+import { TEMPLATE_CONFIGS } from '../../../lib/templateConfig';
+import { SAMPLE_RESUME_DATA, SAMPLE_JOB_DESCRIPTION } from '../../../lib/sampleResume';
 import PersonalInfoSection from '../../../components/sections/PersonalInfoSection';
 import ExperienceSection from '../../../components/sections/ExperienceSection';
 import EducationSection from '../../../components/sections/EducationSection';
@@ -16,117 +18,163 @@ import ProjectsSection from '../../../components/sections/ProjectsSection';
 import CertificationsSection from '../../../components/sections/CertificationsSection';
 import LanguagesSection from '../../../components/sections/LanguagesSection';
 import LinksSection from '../../../components/sections/LinksSection';
+import CustomSectionsSection from '../../../components/sections/CustomSectionsSection';
 import ResumePreview from '../../../components/ResumePreview';
 import OfflineIndicator from '../../../components/OfflineIndicator';
 import TemplateSelector from '../../../components/TemplateSelector';
 import VersionManager from '../../../components/versioning/VersionManager';
 import ATSScorePanel from '../../../components/ATSScorePanel';
+import ConfirmModal from '../../../components/ui/ConfirmModal';
+import Toast from '../../../components/ui/Toast';
+
+const emptySubscribe = () => () => {};
+const subscribeOnline = (callback) => {
+  window.addEventListener('online', callback);
+  window.addEventListener('offline', callback);
+  return () => {
+    window.removeEventListener('online', callback);
+    window.removeEventListener('offline', callback);
+  };
+};
+
+function BrandMark() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true" className="flex-shrink-0">
+      <rect width="28" height="28" rx="6" fill="#232730" />
+      <path d="M8 9H17M8 14H20M8 19H15" stroke="#FFFFFF" strokeWidth="2" strokeLinecap="round" />
+      <rect x="19" y="7" width="3" height="3" rx="0.75" fill="#C6411E" />
+    </svg>
+  );
+}
 
 export default function Builder() {
   const [activeTab, setActiveTab] = useState('personal');
-  const [isOffline, setIsOffline] = useState(false);
+  const [rightPaneMode, setRightPaneMode] = useState('preview');
+  const [mobileView, setMobileView] = useState('editor');
   const [isExporting, setIsExporting] = useState(false);
   const [showImportDialog, setShowImportDialog] = useState(false);
-  const [showPreview, setShowPreview] = useState(false);
+  const [showClearConfirm, setShowClearConfirm] = useState(false);
   const [showVersionManager, setShowVersionManager] = useState(false);
   const [showExportDropdown, setShowExportDropdown] = useState(false);
-  const [previewZoom, setPreviewZoom] = useState(50);
-  const [showATSPanel, setShowATSPanel] = useState(false);
-  const [isHydrated, setIsHydrated] = useState(false);
-  
-  const resumeData = useResumeStore();
-  
-  // Access state directly instead of calling methods in selector to avoid infinite loops
+  const [showFileMenu, setShowFileMenu] = useState(false);
+  const [previewZoom, setPreviewZoom] = useState(58);
+  const [formRevision, setFormRevision] = useState(0);
+  const [toast, setToast] = useState(null);
+  const toastTimerRef = useRef(null);
+  const appliedQueryTemplateRef = useRef(false);
+
+  const isHydrated = useSyncExternalStore(emptySubscribe, () => true, () => false);
+  const isOffline = useSyncExternalStore(subscribeOnline, () => !navigator.onLine, () => false);
+
   const activeResumeId = useResumeStore((s) => s.activeResumeId);
   const versions = useResumeStore((s) => s.versions);
-  const activeResume = isHydrated ? versions[activeResumeId] : null;
-  const activeVersionInfo = useMemo(() => ({
-    id: activeResumeId,
-    name: activeResume?.name || 'My Resume',
-    updatedAt: activeResume?.updatedAt || new Date().toISOString()
-  }), [activeResumeId, activeResume?.name, activeResume?.updatedAt]);
-  
+  const setActiveResume = useResumeStore((s) => s.setActiveResume);
+  const setJobDescription = useResumeStore((s) => s.setJobDescription);
+  const createVersion = useResumeStore((s) => s.createVersion);
+  const duplicateVersion = useResumeStore((s) => s.duplicateVersion);
+  const importResume = useResumeStore((s) => s.importResume);
+  const exportResume = useResumeStore((s) => s.exportResume);
+  const reorderExperience = useResumeStore((s) => s.reorderExperience);
+  const resetResume = useResumeStore((s) => s.resetResume);
+
+  const activeResume = isHydrated ? versions[activeResumeId] || Object.values(versions || {})[0] : null;
+  const activeVersionInfo = useMemo(
+    () => ({
+      id: activeResumeId,
+      name: activeResume?.name || 'My Resume',
+      updatedAt: activeResume?.updatedAt || new Date().toISOString(),
+    }),
+    [activeResumeId, activeResume?.name, activeResume?.updatedAt]
+  );
+
   const selectedTemplate = activeResume?.template || 'classic';
-  const setSelectedTemplate = (template) => {
-    resumeData.setActiveResume({ template });
-  };
-  
-  // Hydration effect
+
   useEffect(() => {
-    setIsHydrated(true);
+    if (!isHydrated || appliedQueryTemplateRef.current) return;
+    appliedQueryTemplateRef.current = true;
+    const params = new URLSearchParams(window.location.search);
+    const paramTemplate = params.get('template');
+    if (paramTemplate && TEMPLATE_CONFIGS[paramTemplate]) {
+      setActiveResume({ template: paramTemplate });
+    }
+  }, [isHydrated, setActiveResume]);
+
+  const showToast = useCallback((type, message) => {
+    setToast({ type, message });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(null), 3500);
   }, []);
-  
-  // Calculate ATS score with memoization
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
   const atsScore = useMemo(() => {
     if (!isHydrated) return 0;
     const score = calculateATSScore(activeResume || {}, activeResume?.jobDescription || '');
     return score.overallScore;
-  }, [
-    isHydrated,
-    activeResume?.personalInfo,
-    activeResume?.experience,
-    activeResume?.education,
-    activeResume?.skills,
-    activeResume?.projects,
-    activeResume?.certifications,
-    activeResume?.languages,
-    activeResume?.jobDescription
-  ]);
-  
-  // Throttled job description handler
-  const handleJobDescriptionChange = useCallback((description) => {
-    resumeData.setJobDescription(description);
-  }, [resumeData]);
+  }, [isHydrated, activeResume]);
 
-  useEffect(() => {
-    setIsOffline(!navigator.onLine);
-    
-    const handleOnline = () => setIsOffline(false);
-    const handleOffline = () => setIsOffline(true);
-    
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
-  }, []);
+  const handleJobDescriptionChange = useCallback(
+    (description) => {
+      setJobDescription(description);
+    },
+    [setJobDescription]
+  );
 
   useEffect(() => {
     const handleClickOutside = (event) => {
       if (showExportDropdown && !event.target.closest('.export-dropdown-container')) {
         setShowExportDropdown(false);
       }
+      if (showFileMenu && !event.target.closest('.file-menu-container')) {
+        setShowFileMenu(false);
+      }
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setShowExportDropdown(false);
+        setShowFileMenu(false);
+        setShowImportDialog(false);
+      }
     };
 
-    if (showExportDropdown) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showExportDropdown]);
+  }, [showExportDropdown, showFileMenu]);
+
+  const getResumeExportPayload = () => ({
+    personalInfo: activeResume?.personalInfo || {},
+    experience: activeResume?.experience || [],
+    education: activeResume?.education || [],
+    skills: activeResume?.skills || [],
+    projects: activeResume?.projects || [],
+    certifications: activeResume?.certifications || [],
+    languages: activeResume?.languages || [],
+    links: activeResume?.links || [],
+    customSections: activeResume?.customSections || [],
+    template: selectedTemplate,
+  });
 
   const handleExportPDF = async () => {
     setIsExporting(true);
     try {
       const previewElement = document.getElementById('resume-preview');
-      await exportToPDF(previewElement, `${activeResume?.personalInfo?.fullName || 'resume'}.pdf`, {
-        personalInfo: activeResume?.personalInfo || {},
-        experience: activeResume?.experience || [],
-        education: activeResume?.education || [],
-        skills: activeResume?.skills || [],
-        projects: activeResume?.projects || [],
-        certifications: activeResume?.certifications || [],
-        languages: activeResume?.languages || [],
-        links: activeResume?.links || [],
-        customSections: activeResume?.customSections || [],
-        template: selectedTemplate
-      });
+      await exportToPDF(
+        previewElement,
+        `${activeResume?.personalInfo?.fullName || 'resume'}.pdf`,
+        getResumeExportPayload()
+      );
+      showToast('success', 'PDF downloaded successfully.');
     } catch (error) {
       console.error('PDF export failed:', error);
+      showToast('error', 'Failed to export PDF.');
     } finally {
       setIsExporting(false);
     }
@@ -136,20 +184,15 @@ export default function Builder() {
     setIsExporting(true);
     try {
       const previewElement = document.getElementById('resume-preview');
-      await exportToDOCX(previewElement, `${activeResume?.personalInfo?.fullName || 'resume'}.docx`, {
-        personalInfo: activeResume?.personalInfo || {},
-        experience: activeResume?.experience || [],
-        education: activeResume?.education || [],
-        skills: activeResume?.skills || [],
-        projects: activeResume?.projects || [],
-        certifications: activeResume?.certifications || [],
-        languages: activeResume?.languages || [],
-        links: activeResume?.links || [],
-        customSections: activeResume?.customSections || [],
-        template: selectedTemplate
-      });
+      await exportToDOCX(
+        previewElement,
+        `${activeResume?.personalInfo?.fullName || 'resume'}.docx`,
+        getResumeExportPayload()
+      );
+      showToast('success', 'DOCX downloaded successfully.');
     } catch (error) {
       console.error('DOCX export failed:', error);
+      showToast('error', 'Failed to export DOCX.');
     } finally {
       setIsExporting(false);
     }
@@ -157,439 +200,762 @@ export default function Builder() {
 
   const handleExportJSON = () => {
     try {
-      exportToJSON(resumeData.exportResume(), `${activeResume?.personalInfo?.fullName || 'resume'}.json`);
+      exportToJSON(exportResume(), `${activeResume?.personalInfo?.fullName || 'resume'}.json`);
+      showToast('success', 'JSON backup saved.');
     } catch (error) {
       console.error('JSON export failed:', error);
+      showToast('error', 'Failed to export JSON backup.');
     }
   };
 
   const handleImportJSON = (event) => {
-    const file = event.target.files[0];
-    if (file) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        try {
-          const data = JSON.parse(e.target.result);
-          resumeData.importResume(data);
-          setShowImportDialog(false);
-        } catch (error) {
-          console.error('Import failed:', error);
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = JSON.parse(e.target.result);
+        if (!data || typeof data !== 'object') {
+          throw new Error('Invalid JSON structure');
         }
-      };
-      reader.readAsText(file);
-    }
+        importResume(data);
+        setFormRevision((r) => r + 1);
+        setShowImportDialog(false);
+        showToast('success', 'Resume data imported.');
+      } catch (error) {
+        console.error('Import failed:', error);
+        showToast('error', 'Invalid JSON file. Please upload a valid ATSMaker backup.');
+      }
+    };
+    reader.readAsText(file);
+    event.target.value = '';
   };
 
-
+  const handleLoadSample = () => {
+    setActiveResume({
+      ...SAMPLE_RESUME_DATA,
+      jobDescription: SAMPLE_JOB_DESCRIPTION,
+    });
+    setFormRevision((r) => r + 1);
+    setShowFileMenu(false);
+    showToast('info', 'Sample resume loaded. Edit any field or clear anytime.');
+  };
 
   const handleDragEnd = (event) => {
     const { active, over } = event;
-    
     if (over && active.id !== over.id) {
       const experience = activeResume?.experience || [];
-      const oldIndex = experience.findIndex(exp => exp.id === active.id);
-      const newIndex = experience.findIndex(exp => exp.id === over.id);
-      
-      const newOrder = arrayMove(experience, oldIndex, newIndex);
-      resumeData.reorderExperience(newOrder);
+      const oldIndex = experience.findIndex((exp) => exp.id === active.id);
+      const newIndex = experience.findIndex((exp) => exp.id === over.id);
+      if (oldIndex !== -1 && newIndex !== -1) {
+        reorderExperience(arrayMove(experience, oldIndex, newIndex));
+      }
     }
   };
 
-  const tabs = [
-    { id: 'personal', label: 'Personal', icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-      </svg>
-    )},
-    { id: 'experience', label: 'Experience', icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-      </svg>
-    )},
-    { id: 'education', label: 'Education', icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path d="M12 14l9-5-9-5-9 5 9 5z" />
-        <path d="M12 14l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z" />
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14zm-4 6v-7.5l4-2.222" />
-      </svg>
-    )},
-    { id: 'skills', label: 'Skills', icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-      </svg>
-    )},
-    { id: 'projects', label: 'Projects', icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-      </svg>
-    )},
-    { id: 'certifications', label: 'Certifications', icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
-      </svg>
-    )},
-    { id: 'languages', label: 'Languages', icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 5h12M9 3v2m1.048 9.5A18.022 18.022 0 016.412 9m6.088 9h7M11 21l5-10 5 10M12.751 5C11.783 10.77 8.07 15.61 3 18.129" />
-      </svg>
-    )},
-    { id: 'links', label: 'Links', icon: (
-      <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1" />
-      </svg>
-    )}
-  ];
+  const hasPersonalBasics = Boolean(
+    activeResume?.personalInfo?.fullName?.trim() && activeResume?.personalInfo?.email?.trim()
+  );
+
+  const isResumeEmpty =
+    isHydrated &&
+    !activeResume?.personalInfo?.fullName?.trim() &&
+    !(activeResume?.experience?.length > 0) &&
+    !(activeResume?.education?.length > 0) &&
+    !(activeResume?.skills?.length > 0);
+
+  const tabs = useMemo(
+    () => [
+      {
+        id: 'personal',
+        label: 'Personal',
+        count: null,
+        completed: hasPersonalBasics,
+      },
+      {
+        id: 'experience',
+        label: 'Experience',
+        count: activeResume?.experience?.length || 0,
+        completed: (activeResume?.experience?.length || 0) > 0,
+      },
+      {
+        id: 'education',
+        label: 'Education',
+        count: activeResume?.education?.length || 0,
+        completed: (activeResume?.education?.length || 0) > 0,
+      },
+      {
+        id: 'skills',
+        label: 'Skills',
+        count: activeResume?.skills?.length || 0,
+        completed: (activeResume?.skills?.length || 0) >= 5,
+      },
+      {
+        id: 'projects',
+        label: 'Projects',
+        count: activeResume?.projects?.length || 0,
+        completed: (activeResume?.projects?.length || 0) > 0,
+      },
+      {
+        id: 'certifications',
+        label: 'Certifications',
+        count: activeResume?.certifications?.length || 0,
+        completed: (activeResume?.certifications?.length || 0) > 0,
+      },
+      {
+        id: 'languages',
+        label: 'Languages',
+        count: activeResume?.languages?.length || 0,
+        completed: (activeResume?.languages?.length || 0) > 0,
+      },
+      {
+        id: 'links',
+        label: 'Links',
+        count: activeResume?.links?.length || 0,
+        completed: (activeResume?.links?.length || 0) > 0,
+      },
+      {
+        id: 'custom',
+        label: 'Custom',
+        count: activeResume?.customSections?.length || 0,
+        completed: (activeResume?.customSections?.length || 0) > 0,
+      },
+    ],
+    [activeResume, hasPersonalBasics]
+  );
+
+  const completedCount = tabs.filter((t) => t.completed).length;
+  const activeTabIndex = tabs.findIndex((t) => t.id === activeTab);
+  const prevTab = activeTabIndex > 0 ? tabs[activeTabIndex - 1] : null;
+  const nextTab = activeTabIndex < tabs.length - 1 ? tabs[activeTabIndex + 1] : null;
+
+  const scoreToneClass =
+    atsScore >= 80
+      ? 'bg-[#22C55E]'
+      : atsScore >= 60
+      ? 'bg-[#F59E0B]'
+      : 'bg-[#EF4444]';
+
+  const openATSCheck = () => {
+    setRightPaneMode('ats');
+    setMobileView('ats');
+  };
+
+  const handleFitZoom = () => {
+    if (typeof window !== 'undefined' && window.innerWidth < 640) {
+      setPreviewZoom(40);
+    } else {
+      setPreviewZoom(58);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="min-h-screen bg-white text-[#14171F] flex flex-col">
       <OfflineIndicator isOffline={isOffline} />
-      
-      {/* Header */}
-      <header className="bg-white/80 backdrop-blur-md border-b border-slate-200/50 sticky top-0 z-40">
-        <div className="container-center py-4">
-          <div className="flex items-center justify-between">
-            {/* Logo */}
-            <Link href="/" className="flex items-center gap-2 hover:opacity-80 transition-all">
-              <div className="w-9 h-9 bg-blue-600 rounded-lg flex items-center justify-center shadow-sm">
-                <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                </svg>
-              </div>
-              <span className="font-bold text-slate-900 hidden sm:inline">ATS Maker</span>
+      <Toast toast={toast} onDismiss={() => setToast(null)} />
+
+      {/* Studio Ink Topbar */}
+      <header className="bg-[#16181D] text-white border-b border-[#2A2E37] sticky top-0 z-40 overflow-visible">
+        <div className="px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
+          {/* Left: Brand, Workspace Switcher, Version Selector */}
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+            <Link
+              href="/"
+              className="flex items-center gap-2 hover:opacity-90 transition-opacity flex-shrink-0"
+              aria-label="ATS Maker Home"
+            >
+              <BrandMark />
+              <span className="font-semibold text-sm text-white hidden sm:inline">ATS Maker</span>
             </Link>
 
-            {/* Active Version Info */}
-            <div className="flex items-center gap-3">
-             <div className="text-right hidden sm:block">
-               <p className="text-sm font-medium text-slate-900">{activeVersionInfo.name}</p>
-               <p className="text-xs text-slate-500">
-                 Updated {new Date(activeVersionInfo.updatedAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-               </p>
-             </div>
-            </div>
+            <div className="h-5 w-px bg-[#2A2E37] hidden sm:block" aria-hidden="true" />
 
-            {/* Actions */}
-            <div className="flex items-center gap-2 sm:gap-3">
-              {/* Mobile Preview Toggle */}
-              <button
-                onClick={() => setShowPreview(!showPreview)}
-                className="btn btn-outline btn-sm lg:hidden"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
-                </svg>
-                <span className="hidden sm:inline">Preview</span>
-              </button>
-
-              {/* Cover Letter Link */}
+            {/* Workspace Mode Switcher */}
+            <nav
+              className="hidden md:flex items-center bg-[#232730] p-0.5 rounded-lg border border-[#2F3440]"
+              aria-label="Studio workspace"
+            >
+              <span className="px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-[#14171F]">
+                Resume
+              </span>
               <Link
                 href="/cover-letter"
-                className="btn btn-ghost btn-sm"
-                title="Cover Letter Builder"
+                className="px-2.5 py-1 text-xs font-medium rounded-md text-[#C7CDD6] hover:text-white transition-colors"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                </svg>
-                <span className="hidden sm:inline">Cover Letter</span>
+                Cover Letter
               </Link>
+            </nav>
 
-              {/* Version Management Buttons */}
+            {/* Version Switcher Pill */}
+            <button
+              type="button"
+              onClick={() => setShowVersionManager(true)}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#232730] hover:bg-[#2C313C] border border-[#2F3440] text-xs font-medium text-white min-w-0 max-w-[140px] sm:max-w-[200px] transition-colors"
+              title="Switch or manage resume versions"
+            >
+              <span className="truncate">{activeVersionInfo.name}</span>
+              <svg className="w-3.5 h-3.5 text-[#C7CDD6] flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </button>
+          </div>
+
+          {/* Right: ATS Status, Cover Letter (sm), File Menu, Primary Export */}
+          <div className="flex items-center gap-1.5 sm:gap-2 flex-shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                if (rightPaneMode === 'ats') {
+                  setRightPaneMode('preview');
+                } else {
+                  setRightPaneMode('ats');
+                }
+                setMobileView('ats');
+              }}
+              className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-[#232730] hover:bg-[#2C313C] border border-[#2F3440] text-xs font-medium text-white transition-colors tabular-nums-ui"
+              title="Toggle ATS Score & Keyword Matcher"
+            >
+              <span className={`w-2 h-2 rounded-full ${scoreToneClass}`} aria-hidden="true" />
+              <span>ATS {atsScore}/100</span>
+            </button>
+
+            <Link
+              href="/cover-letter"
+              className="md:hidden px-2.5 py-1.5 rounded-lg text-xs font-medium text-[#C7CDD6] hover:text-white hover:bg-[#232730] transition-colors"
+            >
+              Letters
+            </Link>
+
+            {/* File / Options Dropdown */}
+            <div className="relative file-menu-container">
               <button
-                onClick={() => resumeData.createVersion()}
-                className="btn btn-ghost btn-sm"
-                title="Create new version"
+                type="button"
+                onClick={() => setShowFileMenu((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#232730] hover:bg-[#2C313C] border border-[#2F3440] text-xs font-medium text-white transition-colors min-h-[36px]"
+                aria-expanded={showFileMenu}
+                aria-haspopup="menu"
+                aria-label="Resume file options"
               >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                <span>File</span>
+                <svg className="w-3.5 h-3.5 text-[#C7CDD6]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
                 </svg>
-                <span className="hidden sm:inline">New</span>
               </button>
 
-              <button
-                onClick={() => resumeData.duplicateVersion()}
-                className="btn btn-ghost btn-sm"
-                title="Duplicate current version"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" />
-                </svg>
-                <span className="hidden sm:inline">Duplicate</span>
-              </button>
-
-              <button
-                onClick={() => setShowVersionManager(true)}
-                className="btn btn-outline btn-sm"
-                title="Manage versions"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
-                </svg>
-                <span className="hidden sm:inline">Versions</span>
-              </button>
-
-              <button
-                onClick={() => setShowImportDialog(true)}
-                className="btn btn-ghost btn-sm"
-                title="Import JSON"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                </svg>
-                <span className="hidden sm:inline">Import</span>
-              </button>
-              
-              <button 
-                onClick={handleExportJSON}
-                className="btn btn-ghost btn-sm"
-                title="Export JSON"
-              >
-                <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-3m-1 4l-3 3m0 0l-3-3m3 3V4" />
-                </svg>
-                <span className="hidden sm:inline">Save</span>
-              </button>
-
-              <div className="relative export-dropdown-container">
-                <div className="flex">
+              {showFileMenu && (
+                <div
+                  className="popover-surface absolute right-0 top-full mt-2 w-56 rounded-xl py-1.5 z-50 animate-slide-up text-[#14171F]"
+                  role="menu"
+                >
                   <button
-                    onClick={handleExportPDF}
-                    disabled={isExporting}
-                    className="btn btn-primary btn-sm rounded-r-none"
+                    type="button"
+                    onClick={() => {
+                      createVersion();
+                      setShowFileMenu(false);
+                      showToast('info', 'Created new resume version.');
+                    }}
+                    className="w-full text-left px-4 py-2 text-sm hover:bg-[#F6F7F9] transition-colors"
+                    role="menuitem"
                   >
-                    {isExporting ? (
-                      <>
-                        <span className="spinner spinner-sm"></span>
-                        <span className="hidden sm:inline">Exporting...</span>
-                      </>
-                    ) : (
-                      <>
-                        <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                        <span className="hidden sm:inline">Export PDF</span>
-                      </>
-                    )}
+                    New Resume Version
                   </button>
-                  
                   <button
-                    onClick={() => setShowExportDropdown(!showExportDropdown)}
-                    disabled={isExporting}
-                    className="btn btn-primary btn-sm px-2 rounded-l-none border-l border-blue-400"
+                    type="button"
+                    onClick={() => {
+                      duplicateVersion();
+                      setShowFileMenu(false);
+                      showToast('info', 'Duplicated current version.');
+                    }}
+                    className="w-full text-left px-4 py-2 text-sm hover:bg-[#F6F7F9] transition-colors"
+                    role="menuitem"
                   >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
+                    Duplicate Version
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowFileMenu(false);
+                      setShowVersionManager(true);
+                    }}
+                    className="w-full text-left px-4 py-2 text-sm hover:bg-[#F6F7F9] transition-colors"
+                    role="menuitem"
+                  >
+                    Manage Versions
+                  </button>
+
+                  <div className="my-1.5 border-t border-[#E2E5EA]" />
+
+                  <button
+                    type="button"
+                    onClick={handleLoadSample}
+                    className="w-full text-left px-4 py-2 text-sm hover:bg-[#F6F7F9] transition-colors"
+                    role="menuitem"
+                  >
+                    Load Sample Resume
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowFileMenu(false);
+                      setShowImportDialog(true);
+                    }}
+                    className="w-full text-left px-4 py-2 text-sm hover:bg-[#F6F7F9] transition-colors"
+                    role="menuitem"
+                  >
+                    Import JSON Backup
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowFileMenu(false);
+                      handleExportJSON();
+                    }}
+                    className="w-full text-left px-4 py-2 text-sm hover:bg-[#F6F7F9] transition-colors"
+                    role="menuitem"
+                  >
+                    Save JSON Backup
+                  </button>
+
+                  <div className="my-1.5 border-t border-[#E2E5EA]" />
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowFileMenu(false);
+                      setShowClearConfirm(true);
+                    }}
+                    className="w-full text-left px-4 py-2 text-sm text-[#B91C1C] hover:bg-[#FEF2F2] transition-colors"
+                    role="menuitem"
+                  >
+                    Clear Resume Data
                   </button>
                 </div>
+              )}
+            </div>
 
-                {showExportDropdown && (
-                  <div className="absolute right-0 top-full mt-1 bg-white rounded-lg shadow-xl border border-slate-200 min-w-[160px] animate-slide-up" style={{ zIndex: 9999 }}>
+            {/* Export Split Button */}
+            <div className="relative export-dropdown-container">
+              <div className="flex">
+                <button
+                  type="button"
+                  onClick={handleExportPDF}
+                  disabled={isExporting}
+                  className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 text-xs font-semibold text-white bg-[#C6411E] hover:bg-[#A93516] rounded-l-lg transition-colors min-h-[36px] disabled:opacity-50"
+                  aria-label="Export PDF"
+                >
+                  {isExporting ? (
+                    <>
+                      <span className="spinner spinner-sm" />
+                      <span className="hidden sm:inline">Exporting...</span>
+                    </>
+                  ) : (
+                    <span>Export PDF</span>
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowExportDropdown((prev) => !prev)}
+                  disabled={isExporting}
+                  className="inline-flex items-center px-2 py-1.5 text-white bg-[#C6411E] hover:bg-[#A93516] rounded-r-lg border-l border-[#A93516] transition-colors min-h-[36px] disabled:opacity-50"
+                  aria-label="More export formats"
+                  aria-expanded={showExportDropdown}
+                  aria-haspopup="menu"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+              </div>
+
+              {showExportDropdown && (
+                <div
+                  className="popover-surface absolute right-0 top-full mt-2 min-w-[190px] rounded-xl py-1.5 z-50 animate-slide-up text-[#14171F]"
+                  role="menu"
+                >
                   <button
+                    type="button"
                     onClick={() => {
                       setShowExportDropdown(false);
                       handleExportPDF();
                     }}
-                    className="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 flex items-center gap-2 first:rounded-t-lg transition-colors"
+                    className="w-full text-left px-4 py-2 text-sm hover:bg-[#F6F7F9] transition-colors"
+                    role="menuitem"
                   >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    Export PDF
+                    Export PDF (.pdf)
                   </button>
                   <button
+                    type="button"
                     onClick={() => {
                       setShowExportDropdown(false);
                       handleExportDOCX();
                     }}
-                    className="w-full text-left px-4 py-2.5 text-sm hover:bg-slate-50 flex items-center gap-2 last:rounded-b-lg transition-colors"
+                    className="w-full text-left px-4 py-2 text-sm hover:bg-[#F6F7F9] transition-colors"
+                    role="menuitem"
                   >
-                    <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                    </svg>
-                    Export DOCX
+                    Export Word (.docx)
                   </button>
                 </div>
               )}
             </div>
           </div>
         </div>
-        </div>
       </header>
 
-      {/* Main Content */}
-      <main className="container-center py-6">
-        <div className="flex flex-col lg:flex-row gap-6">
-          {/* Editor Panel */}
-          <div className={`flex-1 min-w-0 ${showPreview ? 'hidden lg:block' : 'block'}`}>
-            <div className="glass-card rounded-2xl border border-slate-200/50 shadow-md">
-              {/* Tabs */}
-              <div className="border-b border-slate-200/50 px-4 pt-4">
-                <div className="flex gap-1 overflow-x-auto pb-px custom-scrollbar">
-                  {tabs.map((tab) => (
-                    <button
-                      key={tab.id}
-                      onClick={() => setActiveTab(tab.id)}
-                      className={`flex items-center gap-2 px-4 py-3 text-sm font-semibold whitespace-nowrap rounded-t-xl transition-all duration-200 border-b-2 -mb-px ${
-                        activeTab === tab.id 
-                          ? 'text-blue-600 border-blue-600 bg-gradient-to-b from-white/0 to-blue-500/5' 
-                          : 'text-slate-500 border-transparent hover:text-slate-900 hover:bg-slate-100/50'
+      {/* Mobile View Switcher */}
+      <div className="lg:hidden bg-white border-b border-[#E2E5EA] px-4 py-2">
+        <div className="grid grid-cols-3 gap-1 bg-[#F6F7F9] p-1 rounded-lg border border-[#E2E5EA]">
+          <button
+            type="button"
+            onClick={() => setMobileView('editor')}
+            className={`py-2 px-3 rounded-md text-xs font-semibold min-h-[40px] transition-colors ${
+              mobileView === 'editor' ? 'bg-white text-[#14171F] shadow-xs' : 'text-[#4B5563]'
+            }`}
+          >
+            Edit
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRightPaneMode('preview');
+              setMobileView('preview');
+            }}
+            className={`py-2 px-3 rounded-md text-xs font-semibold min-h-[40px] transition-colors ${
+              mobileView === 'preview' ? 'bg-white text-[#14171F] shadow-xs' : 'text-[#4B5563]'
+            }`}
+          >
+            Preview
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setRightPaneMode('ats');
+              setMobileView('ats');
+            }}
+            className={`py-2 px-3 rounded-md text-xs font-semibold min-h-[40px] transition-colors tabular-nums-ui ${
+              mobileView === 'ats' ? 'bg-white text-[#14171F] shadow-xs' : 'text-[#4B5563]'
+            }`}
+          >
+            ATS ({atsScore})
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile Horizontal Section Stepper */}
+      {mobileView === 'editor' && (
+        <div className="lg:hidden bg-[#F6F7F9] border-b border-[#E2E5EA] px-4 py-2 overflow-x-auto custom-scrollbar">
+          <div className="flex items-center gap-1.5 min-w-max" role="tablist" aria-label="Resume sections">
+            {tabs.map((tab) => {
+              const isSelected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium min-h-[40px] border transition-colors ${
+                    isSelected
+                      ? 'bg-white border-[#C6411E] text-[#14171F] font-semibold'
+                      : 'bg-white border-[#E2E5EA] text-[#4B5563]'
+                  }`}
+                >
+                  <span>{tab.label}</span>
+                  {isHydrated && tab.count !== null && tab.count > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-[#F6F7F9] text-[#14171F] text-xs tabular-nums-ui">
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 3-Zone Studio Body */}
+      <div className="flex-1 flex flex-col lg:flex-row min-h-[calc(100vh-57px)]">
+        {/* Left Section Navigator Rail (Desktop) */}
+        <aside
+          className="hidden lg:flex lg:flex-col w-52 xl:w-56 bg-[#F6F7F9] border-r border-[#E2E5EA] flex-shrink-0"
+          aria-label="Resume section navigator"
+        >
+          <div className="px-4 py-4 border-b border-[#E2E5EA]">
+            <div className="flex items-center justify-between text-xs font-semibold text-[#14171F] mb-2">
+              <span>Sections</span>
+              <span className="tabular-nums-ui text-[#4B5563]">{completedCount}/9</span>
+            </div>
+            <div className="w-full h-1.5 bg-[#E2E5EA] rounded-full overflow-hidden">
+              <div
+                className="h-full bg-[#C6411E] rounded-full transition-all duration-300"
+                style={{ width: `${Math.round((completedCount / 9) * 100)}%` }}
+              />
+            </div>
+          </div>
+
+          <nav className="p-2.5 space-y-1 flex-1" role="tablist" aria-orientation="vertical">
+            {tabs.map((tab) => {
+              const isSelected = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-sm transition-colors text-left border ${
+                    isSelected
+                      ? 'bg-white border-[#E2E5EA] text-[#14171F] font-semibold'
+                      : 'bg-transparent border-transparent text-[#4B5563] hover:bg-white/70 hover:text-[#14171F]'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-2 h-2 rounded-full flex-shrink-0 ${
+                        isSelected
+                          ? 'bg-[#C6411E]'
+                          : tab.completed
+                          ? 'bg-[#157347]'
+                          : 'bg-[#D1D5DB]'
                       }`}
-                    >
-                      {tab.icon}
-                      <span className="hidden sm:inline">{tab.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Tab Content */}
-              <div className="card-body min-h-[500px]">
-                <div className="animate-fade-in">
-                  {activeTab === 'personal' && (
-                    <PersonalInfoSection key={activeResumeId} data={activeResume?.personalInfo || {}} />
-                  )}
-                  {activeTab === 'experience' && (
-                    <DndContext onDragEnd={handleDragEnd}>
-                      <SortableContext 
-                        items={(activeResume?.experience || []).map(exp => exp.id)}
-                        strategy={verticalListSortingStrategy}
-                      >
-                        <ExperienceSection experience={activeResume?.experience || []} />
-                      </SortableContext>
-                    </DndContext>
-                  )}
-                  {activeTab === 'education' && (
-                    <EducationSection education={activeResume?.education || []} />
-                  )}
-                  {activeTab === 'skills' && (
-                    <SkillsSection skills={activeResume?.skills || []} />
-                  )}
-                  {activeTab === 'projects' && (
-                    <ProjectsSection projects={activeResume?.projects || []} />
-                  )}
-                  {activeTab === 'certifications' && (
-                    <CertificationsSection certifications={activeResume?.certifications || []} />
-                  )}
-                  {activeTab === 'languages' && (
-                    <LanguagesSection languages={activeResume?.languages || []} />
-                  )}
-                  {activeTab === 'links' && (
-                    <LinksSection links={activeResume?.links || []} />
-                  )}
-                 </div>
-               </div>
-             </div>
-
-             {/* Clear Data Button */}
-             <div className="mt-4 text-center">
-               <button 
-                 onClick={() => {
-                   if (window.confirm('Are you sure you want to clear all data? This cannot be undone.')) {
-                     resumeData.resetResume();
-                   }
-                 }}
-                 className="text-sm text-slate-500 hover:text-red-600 transition-colors"
-               >
-                 Clear all data
-               </button>
-             </div>
-           </div>
-
-           {/* Preview Panel */}
-          <div className={`lg:w-[45%] flex-shrink-0 ${showPreview ? 'block' : 'hidden lg:block'}`}>
-            <div className="glass-card rounded-2xl border border-slate-200/50 shadow-md sticky top-20 overflow-hidden">
-              <div className="px-4 py-3.5 border-b border-slate-200/50 flex items-center justify-between gap-3 bg-slate-50/30">
-                <h2 className="font-bold text-slate-800 text-sm">Live Preview</h2>
-
-                <div className="flex items-center gap-2">
-                  {/* Zoom Controls */}
-                  <div className="flex items-center gap-1.5 bg-slate-100/80 border border-slate-200/40 rounded-xl px-2 py-1">
-                    <button
-                      onClick={() => setPreviewZoom(Math.max(25, previewZoom - 10))}
-                      className="p-1 text-slate-500 hover:text-slate-700 disabled:opacity-50"
-                      disabled={previewZoom <= 25}
-                      title="Zoom Out"
-                    >
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
-                      </svg>
-                    </button>
-                    <span className="text-xs font-medium text-slate-600 w-10 text-center">{previewZoom}%</span>
-                    <button
-                      onClick={() => setPreviewZoom(Math.min(100, previewZoom + 10))}
-                      className="p-1 text-slate-500 hover:text-slate-700 disabled:opacity-50"
-                      disabled={previewZoom >= 100}
-                      title="Zoom In"
-                    >
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
-                      </svg>
-                    </button>
+                      aria-hidden="true"
+                    />
+                    <span className="truncate">{tab.label}</span>
                   </div>
+                  {isHydrated && tab.count !== null && tab.count > 0 && (
+                    <span className="text-xs font-medium text-[#4B5563] tabular-nums-ui">
+                      {tab.count}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
 
-                  {/* Template Selector */}
-                  <TemplateSelector
-                    selectedTemplate={selectedTemplate}
-                    onSelectTemplate={(templateId) => setSelectedTemplate(templateId)}
-                  />
-                  
+          <div className="p-3 border-t border-[#E2E5EA] space-y-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('custom')}
+              className="btn btn-outline btn-sm w-full"
+            >
+              + Custom Section
+            </button>
+            <p className="text-xs text-[#4B5563] text-center">
+              Saved locally in browser
+            </p>
+          </div>
+        </aside>
+
+        {/* Center Focused Editor Pane */}
+        <main
+          className={`flex-1 min-w-0 bg-white flex flex-col justify-between ${
+            mobileView === 'editor' ? 'flex' : 'hidden lg:flex'
+          }`}
+        >
+          <div className="w-full max-w-2xl mx-auto px-5 sm:px-8 py-6 sm:py-8 flex-1">
+            {isResumeEmpty && (
+              <div className="mb-6 bg-[#F6F7F9] border border-[#E2E5EA] rounded-lg px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs sm:text-sm text-[#14171F]">
+                  Testing layouts or ATS scoring? Load synthetic sample data in one click.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleLoadSample}
+                  className="btn btn-outline btn-sm flex-shrink-0"
+                >
+                  Load sample resume
+                </button>
+              </div>
+            )}
+
+            <div className="animate-fade-in">
+              {activeTab === 'personal' && (
+                <PersonalInfoSection
+                  key={`${activeResumeId}-${formRevision}`}
+                  data={activeResume?.personalInfo || {}}
+                />
+              )}
+              {activeTab === 'experience' && (
+                <DndContext onDragEnd={handleDragEnd}>
+                  <SortableContext
+                    items={(activeResume?.experience || []).map((exp) => exp.id)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <ExperienceSection experience={activeResume?.experience || []} />
+                  </SortableContext>
+                </DndContext>
+              )}
+              {activeTab === 'education' && (
+                <EducationSection education={activeResume?.education || []} />
+              )}
+              {activeTab === 'skills' && (
+                <SkillsSection skills={activeResume?.skills || []} />
+              )}
+              {activeTab === 'projects' && (
+                <ProjectsSection projects={activeResume?.projects || []} />
+              )}
+              {activeTab === 'certifications' && (
+                <CertificationsSection certifications={activeResume?.certifications || []} />
+              )}
+              {activeTab === 'languages' && (
+                <LanguagesSection languages={activeResume?.languages || []} />
+              )}
+              {activeTab === 'links' && (
+                <LinksSection links={activeResume?.links || []} />
+              )}
+              {activeTab === 'custom' && (
+                <CustomSectionsSection customSections={activeResume?.customSections || []} />
+              )}
+            </div>
+          </div>
+
+          {/* Stepper Footer */}
+          <div className="border-t border-[#E2E5EA] bg-white px-5 sm:px-8 py-3.5 sticky bottom-0 z-20">
+            <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
+              <div>
+                {prevTab ? (
                   <button
-                    onClick={() => setShowPreview(false)}
-                    className="lg:hidden btn btn-ghost btn-sm"
+                    type="button"
+                    onClick={() => setActiveTab(prevTab.id)}
+                    className="btn btn-outline btn-sm"
                   >
-                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                    </svg>
+                    Previous: {prevTab.label}
                   </button>
-                </div>
+                ) : (
+                  <span className="text-xs text-[#4B5563]">Start of sections</span>
+                )}
               </div>
-              <div className="p-4 bg-slate-100/60 border-t border-slate-200/40">
-                <div className="bg-white rounded-xl shadow-xl shadow-slate-300/40 border border-slate-200/30 overflow-auto max-h-[calc(100vh-280px)] custom-scrollbar">
-                  <div
-                    className="transform origin-top-left transition-transform duration-200"
-                    style={{
-                      transform: `scale(${previewZoom / 100})`,
-                      width: `${10000 / previewZoom}%`,
-                      marginBottom: `${-100 + previewZoom}%`
-                    }}
+
+              <span className="hidden sm:inline text-xs font-medium text-[#4B5563] tabular-nums-ui">
+                Step {activeTabIndex + 1} of {tabs.length}
+              </span>
+
+              <div>
+                {nextTab ? (
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab(nextTab.id)}
+                    className="btn btn-dark btn-sm"
                   >
-                    <ResumePreview id="resume-preview" data={activeResume || {}} template={selectedTemplate} />
-                  </div>
-                </div>
+                    Next: {nextTab.label}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openATSCheck}
+                    className="btn btn-primary btn-sm"
+                  >
+                    Review ATS Score
+                  </button>
+                )}
               </div>
             </div>
           </div>
-        </div>
+        </main>
 
-        {/* ATS Score Panel - Collapsible at bottom */}
-        <div className="mt-6">
-          <div className="glass-card rounded-2xl border border-slate-200/50 shadow-md overflow-hidden">
-            <button
-              onClick={() => setShowATSPanel(!showATSPanel)}
-              className="w-full px-5 py-4 flex items-center justify-between hover:bg-slate-50/70 transition-all"
-            >
-              <div className="flex items-center gap-3">
-                <h2 className="font-semibold text-slate-900">ATS Score Analysis</h2>
-                <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-sm font-semibold shadow-sm ${
-                  atsScore >= 80 ? 'bg-green-100 text-green-700' :
-                  atsScore >= 60 ? 'bg-yellow-100 text-yellow-700' :
-                  'bg-red-100 text-red-700'
-                }`}>
-                  {atsScore}/100
+        {/* Right Live Paper & ATS Desk */}
+        <section
+          className={`lg:w-[45%] xl:w-[46%] bg-[#E8EBEF] lg:border-l border-[#E2E5EA] flex-col flex-shrink-0 ${
+            mobileView === 'preview' || mobileView === 'ats' ? 'flex' : 'hidden lg:flex'
+          }`}
+          aria-label="Live preview and ATS checker"
+        >
+          {/* Desk Toolbar */}
+          <div className="bg-white border-b border-[#E2E5EA] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 sticky top-[56px] z-30 overflow-visible">
+            {/* Mode Switch */}
+            <div className="flex items-center bg-[#F6F7F9] p-1 rounded-lg border border-[#E2E5EA]">
+              <button
+                type="button"
+                onClick={() => {
+                  setRightPaneMode('preview');
+                  setMobileView('preview');
+                }}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                  rightPaneMode === 'preview'
+                    ? 'bg-white text-[#14171F] shadow-xs'
+                    : 'text-[#4B5563] hover:text-[#14171F]'
+                }`}
+              >
+                Live Paper
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setRightPaneMode('ats');
+                  setMobileView('ats');
+                }}
+                className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors tabular-nums-ui ${
+                  rightPaneMode === 'ats'
+                    ? 'bg-white text-[#14171F] shadow-xs'
+                    : 'text-[#4B5563] hover:text-[#14171F]'
+                }`}
+              >
+                ATS Check ({atsScore})
+              </button>
+            </div>
+
+            {/* Right Contextual Tools */}
+            {rightPaneMode === 'preview' && (
+              <div className="flex items-center gap-2 ml-auto">
+                <div className="flex items-center gap-1 bg-[#F6F7F9] border border-[#E2E5EA] rounded-lg px-1 py-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewZoom(Math.max(30, previewZoom - 8))}
+                    className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center text-[#4B5563] hover:text-[#14171F] disabled:opacity-40"
+                    disabled={previewZoom <= 30}
+                    title="Zoom out"
+                    aria-label="Zoom out preview"
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
+                    </svg>
+                  </button>
+                  <span className="text-xs font-medium text-[#14171F] w-10 text-center tabular-nums-ui">
+                    {previewZoom}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewZoom(Math.min(100, previewZoom + 8))}
+                    className="min-w-[32px] min-h-[32px] inline-flex items-center justify-center text-[#4B5563] hover:text-[#14171F] disabled:opacity-40"
+                    disabled={previewZoom >= 100}
+                    title="Zoom in"
+                    aria-label="Zoom in preview"
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4v16m8-8H4" />
+                    </svg>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleFitZoom}
+                    className="px-2 min-h-[32px] inline-flex items-center justify-center text-xs font-medium text-[#4B5563] hover:text-[#14171F]"
+                    title="Reset zoom"
+                  >
+                    Fit
+                  </button>
+                </div>
+
+                <TemplateSelector
+                  selectedTemplate={selectedTemplate}
+                  onSelectTemplate={(templateId) => setActiveResume({ template: templateId })}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* Desk Content */}
+          <div className="flex-1 p-4 sm:p-6 overflow-auto custom-scrollbar">
+            {rightPaneMode === 'preview' ? (
+              <div className="w-full overflow-x-auto">
+                <div
+                  className="paper-sheet mx-auto"
+                  style={{ width: '816px', zoom: previewZoom / 100 }}
+                >
+                  <ResumePreview id="resume-preview" data={activeResume || {}} template={selectedTemplate} />
                 </div>
               </div>
-              <svg 
-                className={`w-5 h-5 text-slate-500 transition-transform duration-200 ${showATSPanel ? 'rotate-180' : ''}`} 
-                fill="none" 
-                viewBox="0 0 24 24" 
-                stroke="currentColor"
-              >
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            {showATSPanel && (
-              <div className="border-t border-slate-200/50 p-4 animate-fade-in">
+            ) : (
+              <div className="max-w-xl mx-auto">
                 <ATSScorePanel
                   resume={activeResume || {}}
                   jobDescription={activeResume?.jobDescription || ''}
@@ -598,21 +964,33 @@ export default function Builder() {
               </div>
             )}
           </div>
-        </div>
-      </main>
+        </section>
+      </div>
 
       {/* Import Dialog */}
       {showImportDialog && (
-        <div className="modal-overlay" onClick={() => setShowImportDialog(false)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()}>
+        <div
+          className="modal-overlay"
+          onClick={() => setShowImportDialog(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="builder-import-title"
+        >
+          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3 className="text-lg font-semibold text-slate-900">Import Resume Data</h3>
+              <h3 id="builder-import-title" className="text-base font-semibold text-[#14171F]">
+                Import Resume Backup
+              </h3>
             </div>
             <div className="modal-body">
-              <p className="text-sm text-slate-600 mb-4">
-                Select a previously exported JSON file to restore your resume data.
+              <p className="text-sm text-[#4B5563] mb-4">
+                Select a previously saved JSON file to load it into the active resume version.
               </p>
+              <label htmlFor="builder-import-file" className="sr-only">
+                Upload JSON file
+              </label>
               <input
+                id="builder-import-file"
                 type="file"
                 accept=".json"
                 onChange={handleImportJSON}
@@ -621,8 +999,9 @@ export default function Builder() {
             </div>
             <div className="modal-footer">
               <button
+                type="button"
                 onClick={() => setShowImportDialog(false)}
-                className="btn btn-outline"
+                className="btn btn-outline btn-sm"
               >
                 Cancel
               </button>
@@ -631,10 +1010,23 @@ export default function Builder() {
         </div>
       )}
 
+      {/* Clear Data Confirmation */}
+      <ConfirmModal
+        isOpen={showClearConfirm}
+        title="Clear Resume Data"
+        message="Are you sure you want to clear all fields in the active resume version? This cannot be undone."
+        confirmLabel="Clear Data"
+        onConfirm={() => {
+          resetResume();
+          setFormRevision((r) => r + 1);
+          setShowClearConfirm(false);
+          showToast('info', 'Resume data cleared.');
+        }}
+        onCancel={() => setShowClearConfirm(false)}
+      />
+
       {/* Version Manager Modal */}
-      {showVersionManager && (
-        <VersionManager onClose={() => setShowVersionManager(false)} />
-      )}
+      {showVersionManager && <VersionManager onClose={() => setShowVersionManager(false)} />}
     </div>
   );
 }

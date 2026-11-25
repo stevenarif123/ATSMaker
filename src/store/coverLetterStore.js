@@ -1,6 +1,11 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
+const generateId = () =>
+  typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+
 const initialState = {
   coverLetters: [],
   activeCoverLetterId: null
@@ -15,7 +20,7 @@ export const useCoverLetterStore = create(
       addCoverLetter: (coverLetter) => set((state) => {
         const newCoverLetter = {
           ...coverLetter,
-          id: Date.now().toString(),
+          id: generateId(),
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         };
@@ -30,7 +35,10 @@ export const useCoverLetterStore = create(
         if (!letterToDuplicate) return {};
         const newLetter = {
           ...letterToDuplicate,
-          id: Date.now().toString(),
+          bodyParagraphs: Array.isArray(letterToDuplicate.bodyParagraphs)
+            ? letterToDuplicate.bodyParagraphs.map(p => ({ ...p }))
+            : [],
+          id: generateId(),
           company: letterToDuplicate.company ? `${letterToDuplicate.company} (Copy)` : 'Copy',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
@@ -49,10 +57,15 @@ export const useCoverLetterStore = create(
         )
       })),
       
-      deleteCoverLetter: (id) => set((state) => ({
-        coverLetters: state.coverLetters.filter(cl => cl.id !== id),
-        activeCoverLetterId: state.activeCoverLetterId === id ? null : state.activeCoverLetterId
-      })),
+      deleteCoverLetter: (id) => set((state) => {
+        const remaining = state.coverLetters.filter(cl => cl.id !== id);
+        return {
+          coverLetters: remaining,
+          activeCoverLetterId: state.activeCoverLetterId === id
+            ? (remaining[0]?.id || null)
+            : state.activeCoverLetterId
+        };
+      }),
       
       setActiveCoverLetter: (id) => set({ activeCoverLetterId: id }),
       
@@ -68,12 +81,14 @@ export const useCoverLetterStore = create(
       
       // Import/Export
       importCoverLetters: (data) => {
-        if (data && data.coverLetters) {
-          set({
-            coverLetters: data.coverLetters,
-            activeCoverLetterId: data.activeCoverLetterId || (data.coverLetters[0]?.id || null)
-          });
+        if (!data || !Array.isArray(data.coverLetters)) {
+          return false;
         }
+        set({
+          coverLetters: data.coverLetters,
+          activeCoverLetterId: data.activeCoverLetterId || (data.coverLetters[0]?.id || null)
+        });
+        return true;
       },
       
       exportCoverLetters: () => {

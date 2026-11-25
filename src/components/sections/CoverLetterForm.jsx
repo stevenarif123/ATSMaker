@@ -1,13 +1,30 @@
+import { useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { useCoverLetterStore } from '../../store/coverLetterStore';
 import { useResumeStore } from '../../store/resumeStore';
 
 export default function CoverLetterForm() {
-  const coverLetterStore = useCoverLetterStore();
-  const resumeStore = useResumeStore();
-  const activeCoverLetter = coverLetterStore.getActiveCoverLetter();
-  
-  const { register, control, formState: { errors }, watch } = useForm({
+  const coverLetters = useCoverLetterStore((s) => s.coverLetters);
+  const activeCoverLetterId = useCoverLetterStore((s) => s.activeCoverLetterId);
+  const updateCoverLetter = useCoverLetterStore((s) => s.updateCoverLetter);
+
+  const versions = useResumeStore((s) => s.versions);
+  const activeResumeId = useResumeStore((s) => s.activeResumeId);
+
+  const activeCoverLetter = coverLetters.find((cl) => cl.id === activeCoverLetterId) || null;
+  const activeResume = versions?.[activeResumeId] || Object.values(versions || {})[0];
+  const resumeVersionsList = Object.entries(versions || {}).map(([id, v]) => ({
+    id,
+    name: v.name || 'Untitled Resume',
+  }));
+
+  const {
+    register,
+    control,
+    setValue,
+    formState: { errors },
+  } = useForm({
+    mode: 'onChange',
     defaultValues: activeCoverLetter || {
       recipientName: '',
       company: '',
@@ -15,24 +32,32 @@ export default function CoverLetterForm() {
       salutation: 'Dear Hiring Manager',
       bodyParagraphs: [{ text: '' }, { text: '' }, { text: '' }],
       closing: 'Sincerely',
-      signature: resumeStore.personalInfo.fullName || '',
-      associatedResumeId: null,
-      templateId: 'formal'
-    }
+      signature: activeResume?.personalInfo?.fullName || '',
+      associatedResumeId: '',
+      templateId: 'formal',
+    },
   });
+
+  useEffect(() => {
+    if (activeCoverLetter?.templateId) {
+      setValue('templateId', activeCoverLetter.templateId);
+    }
+  }, [activeCoverLetter?.templateId, setValue]);
+
+  useEffect(() => {
+    if (activeCoverLetter?.signature !== undefined) {
+      setValue('signature', activeCoverLetter.signature);
+    }
+  }, [activeCoverLetter?.signature, setValue]);
 
   const { fields: bodyFields, append, remove } = useFieldArray({
     control,
-    name: 'bodyParagraphs'
+    name: 'bodyParagraphs',
   });
-
-  const formData = watch();
 
   const handleFieldChange = (field, value) => {
     if (activeCoverLetter) {
-      coverLetterStore.updateCoverLetter(activeCoverLetter.id, {
-        [field]: value
-      });
+      updateCoverLetter(activeCoverLetter.id, { [field]: value });
     }
   };
 
@@ -40,8 +65,8 @@ export default function CoverLetterForm() {
     if (activeCoverLetter) {
       const updatedBodyParagraphs = [...(activeCoverLetter.bodyParagraphs || [{}, {}, {}])];
       updatedBodyParagraphs[index] = { text };
-      coverLetterStore.updateCoverLetter(activeCoverLetter.id, {
-        bodyParagraphs: updatedBodyParagraphs
+      updateCoverLetter(activeCoverLetter.id, {
+        bodyParagraphs: updatedBodyParagraphs,
       });
     }
   };
@@ -50,8 +75,8 @@ export default function CoverLetterForm() {
     append({ text: '' });
     if (activeCoverLetter) {
       const updatedBodyParagraphs = [...(activeCoverLetter.bodyParagraphs || []), { text: '' }];
-      coverLetterStore.updateCoverLetter(activeCoverLetter.id, {
-        bodyParagraphs: updatedBodyParagraphs
+      updateCoverLetter(activeCoverLetter.id, {
+        bodyParagraphs: updatedBodyParagraphs,
       });
     }
   };
@@ -60,127 +85,154 @@ export default function CoverLetterForm() {
     remove(index);
     if (activeCoverLetter) {
       const updatedBodyParagraphs = (activeCoverLetter.bodyParagraphs || []).filter((_, i) => i !== index);
-      coverLetterStore.updateCoverLetter(activeCoverLetter.id, {
-        bodyParagraphs: updatedBodyParagraphs
+      updateCoverLetter(activeCoverLetter.id, {
+        bodyParagraphs: updatedBodyParagraphs,
       });
     }
   };
 
   return (
-    <form className="space-y-6">
-      {/* Section Header */}
-      <div className="mb-6">
-        <h2 className="text-xl font-semibold text-slate-900 mb-1">Cover Letter Details</h2>
-        <p className="text-sm text-slate-500">Fill in the details for your cover letter</p>
-      </div>
-
-      {/* Recipient & Company */}
+    <form className="space-y-5" onSubmit={(e) => e.preventDefault()}>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="form-group">
-          <label className="form-label form-label-required">Recipient Name</label>
+          <label htmlFor="cl-recipientName" className="form-label form-label-required">
+            Recipient Name
+          </label>
           <input
+            id="cl-recipientName"
             type="text"
             className={`form-input ${errors.recipientName ? 'form-input-error' : ''}`}
-            placeholder="John Smith"
-            {...register('recipientName', { required: 'Recipient name is required' })}
-            onChange={(e) => handleFieldChange('recipientName', e.target.value)}
+            placeholder="Hiring Manager or Recruiter Name"
+            {...register('recipientName', {
+              required: 'Recipient name is required',
+              onChange: (e) => handleFieldChange('recipientName', e.target.value),
+            })}
           />
           {errors.recipientName && <p className="form-error">{errors.recipientName.message}</p>}
         </div>
 
         <div className="form-group">
-          <label className="form-label form-label-required">Company</label>
+          <label htmlFor="cl-company" className="form-label form-label-required">
+            Company
+          </label>
           <input
+            id="cl-company"
             type="text"
             className={`form-input ${errors.company ? 'form-input-error' : ''}`}
-            placeholder="Acme Corp"
-            {...register('company', { required: 'Company name is required' })}
-            onChange={(e) => handleFieldChange('company', e.target.value)}
+            placeholder="Company name"
+            {...register('company', {
+              required: 'Company name is required',
+              onChange: (e) => handleFieldChange('company', e.target.value),
+            })}
           />
           {errors.company && <p className="form-error">{errors.company.message}</p>}
         </div>
       </div>
 
-      {/* Date & Salutation */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="form-group">
-          <label className="form-label form-label-required">Date</label>
+          <label htmlFor="cl-date" className="form-label form-label-required">
+            Date
+          </label>
           <input
+            id="cl-date"
             type="date"
             className={`form-input ${errors.date ? 'form-input-error' : ''}`}
-            {...register('date', { required: 'Date is required' })}
-            onChange={(e) => handleFieldChange('date', e.target.value)}
+            {...register('date', {
+              required: 'Date is required',
+              onChange: (e) => handleFieldChange('date', e.target.value),
+            })}
           />
           {errors.date && <p className="form-error">{errors.date.message}</p>}
         </div>
 
         <div className="form-group">
-          <label className="form-label form-label-required">Salutation</label>
+          <label htmlFor="cl-salutation" className="form-label form-label-required">
+            Salutation
+          </label>
           <input
+            id="cl-salutation"
             type="text"
             className={`form-input ${errors.salutation ? 'form-input-error' : ''}`}
             placeholder="Dear Hiring Manager"
-            {...register('salutation', { required: 'Salutation is required' })}
-            onChange={(e) => handleFieldChange('salutation', e.target.value)}
+            {...register('salutation', {
+              required: 'Salutation is required',
+              onChange: (e) => handleFieldChange('salutation', e.target.value),
+            })}
           />
           {errors.salutation && <p className="form-error">{errors.salutation.message}</p>}
         </div>
       </div>
 
-      {/* Associated Resume */}
-      <div className="form-group">
-        <label className="form-label">Associated Resume Version</label>
-        <select
-          className="form-select"
-          {...register('associatedResumeId')}
-          onChange={(e) => handleFieldChange('associatedResumeId', e.target.value || null)}
-        >
-          <option value="">None</option>
-          <option value="current">Current Resume</option>
-        </select>
-        <p className="form-hint">Link this cover letter to a specific resume version for reference</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="form-group">
+          <label htmlFor="cl-associatedResumeId" className="form-label">
+            Linked Resume Version
+          </label>
+          <select
+            id="cl-associatedResumeId"
+            className="form-select"
+            {...register('associatedResumeId', {
+              onChange: (e) => handleFieldChange('associatedResumeId', e.target.value || null),
+            })}
+          >
+            <option value="">Use Active Resume ({activeResume?.name || 'Default'})</option>
+            {resumeVersionsList.map((ver) => (
+              <option key={ver.id} value={ver.id}>
+                {ver.name}
+              </option>
+            ))}
+          </select>
+          <p className="form-hint">Pulls sender contact header automatically</p>
+        </div>
+
+        <div className="form-group">
+          <label htmlFor="cl-templateId" className="form-label form-label-required">
+            Format Style
+          </label>
+          <select
+            id="cl-templateId"
+            className={`form-select ${errors.templateId ? 'form-input-error' : ''}`}
+            {...register('templateId', {
+              required: 'Template is required',
+              onChange: (e) => handleFieldChange('templateId', e.target.value),
+            })}
+          >
+            <option value="formal">Formal</option>
+            <option value="modern">Modern</option>
+            <option value="minimal">Minimal</option>
+          </select>
+          {errors.templateId && <p className="form-error">{errors.templateId.message}</p>}
+        </div>
       </div>
 
-      {/* Template Selection */}
-      <div className="form-group">
-        <label className="form-label form-label-required">Template</label>
-        <select
-          className={`form-select ${errors.templateId ? 'form-select-error' : ''}`}
-          {...register('templateId', { required: 'Template is required' })}
-          onChange={(e) => handleFieldChange('templateId', e.target.value)}
-        >
-          <option value="formal">Formal</option>
-          <option value="modern">Modern</option>
-          <option value="minimal">Minimal</option>
-        </select>
-        {errors.templateId && <p className="form-error">{errors.templateId.message}</p>}
-      </div>
-
-      {/* Body Paragraphs */}
       <div className="form-group">
         <label className="form-label form-label-required">Body Paragraphs</label>
         <div className="space-y-4">
           {bodyFields.map((field, index) => (
-            <div key={field.id} className="relative">
-              <div className="flex items-start justify-between gap-2 mb-1">
-                <label className="text-sm font-medium text-slate-700">
+            <div key={field.id}>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label htmlFor={`cl-paragraph-${index}`} className="text-xs font-semibold text-[#4B5563]">
                   Paragraph {index + 1}
                 </label>
                 {bodyFields.length > 1 && (
                   <button
                     type="button"
                     onClick={() => removeBodyParagraph(index)}
-                    className="text-xs text-red-600 hover:text-red-700 font-medium"
+                    className="text-xs text-[#B91C1C] hover:underline font-medium py-0.5"
+                    aria-label={`Remove paragraph ${index + 1}`}
                   >
                     Remove
                   </button>
                 )}
               </div>
               <textarea
+                id={`cl-paragraph-${index}`}
                 className="form-textarea h-24"
-                placeholder={`Enter paragraph ${index + 1} here...`}
-                {...register(`bodyParagraphs.${index}.text`)}
-                onChange={(e) => handleBodyParagraphChange(index, e.target.value)}
+                placeholder={`Write paragraph ${index + 1}...`}
+                {...register(`bodyParagraphs.${index}.text`, {
+                  onChange: (e) => handleBodyParagraphChange(index, e.target.value),
+                })}
               />
             </div>
           ))}
@@ -188,34 +240,43 @@ export default function CoverLetterForm() {
         <button
           type="button"
           onClick={addBodyParagraph}
-          className="mt-3 text-sm text-blue-600 hover:text-blue-700 font-medium"
+          className="btn btn-ghost btn-sm text-[#C6411E] hover:bg-[#FDF2EE] mt-2"
         >
           + Add Paragraph
         </button>
       </div>
 
-      {/* Closing & Signature */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="form-group">
-          <label className="form-label form-label-required">Closing</label>
+          <label htmlFor="cl-closing" className="form-label form-label-required">
+            Closing
+          </label>
           <input
+            id="cl-closing"
             type="text"
             className={`form-input ${errors.closing ? 'form-input-error' : ''}`}
             placeholder="Sincerely"
-            {...register('closing', { required: 'Closing is required' })}
-            onChange={(e) => handleFieldChange('closing', e.target.value)}
+            {...register('closing', {
+              required: 'Closing is required',
+              onChange: (e) => handleFieldChange('closing', e.target.value),
+            })}
           />
           {errors.closing && <p className="form-error">{errors.closing.message}</p>}
         </div>
 
         <div className="form-group">
-          <label className="form-label form-label-required">Signature</label>
+          <label htmlFor="cl-signature" className="form-label form-label-required">
+            Signature
+          </label>
           <input
+            id="cl-signature"
             type="text"
             className={`form-input ${errors.signature ? 'form-input-error' : ''}`}
-            placeholder="Your Name"
-            {...register('signature', { required: 'Signature is required' })}
-            onChange={(e) => handleFieldChange('signature', e.target.value)}
+            placeholder="Your full name"
+            {...register('signature', {
+              required: 'Signature is required',
+              onChange: (e) => handleFieldChange('signature', e.target.value),
+            })}
           />
           {errors.signature && <p className="form-error">{errors.signature.message}</p>}
         </div>
