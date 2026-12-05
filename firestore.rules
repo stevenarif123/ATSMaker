@@ -1,51 +1,113 @@
 // Firestore Security Rules for ATS Maker Analytics
 // Deploy in Firebase Console > Firestore Database > Rules
+//
+// Visitors write without signing in, so every rule here validates the shape of
+// the write itself:
+// - raw visits/actions are append-only and never readable by the public
+// - aggregated counters are publicly readable (the dashboard reads them
+//   client-side) but can only grow by 0 or 1 per write; they can't be set to
+//   arbitrary values, reset, deleted, or have fields removed
 
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    function incoming() {
+      return request.resource.data;
+    }
+
+    // Short string, or absent.
+    function optionalString(field, maxLength) {
+      return !(field in incoming())
+        || (incoming()[field] is string && incoming()[field].size() <= maxLength);
+    }
+
+    // A counter may stay the same or grow by exactly 1 in a single write.
+    // On create, resource is null and the previous value counts as 0.
+    function counterStep(field) {
+      return incoming().get(field, 0) is int
+        && (incoming().get(field, 0)
+            - (resource == null ? 0 : resource.data.get(field, 0))) in [0, 1];
+    }
+
+    function isDayId(day) {
+      return day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
     // Raw visits: append-only, never publicly readable
-    match /atsmaker_visits/{document=**} {
+    match /atsmaker_visits/{visitId} {
       allow read: if false;
-      allow create: if request.resource.data.keys().hasAll(['visitorId', 'date'])
-        && request.resource.data.visitorId is string;
+      allow create: if incoming().keys().hasAll(['visitorId', 'date', 'timestamp'])
+        && incoming().keys().hasOnly([
+          'visitorId', 'page', 'timestamp', 'date', 'hour',
+          'device', 'os', 'browser',
+          'country', 'countryCode', 'city', 'region',
+          'referrer', 'isNewVisitor'
+        ])
+        && incoming().visitorId is string && incoming().visitorId.size() <= 64
+        && incoming().date is string && isDayId(incoming().date)
+        && incoming().timestamp == request.time
+        && optionalString('page', 300)
+        && optionalString('referrer', 2000)
+        && optionalString('device', 20)
+        && optionalString('os', 20)
+        && optionalString('browser', 20)
+        && optionalString('country', 100)
+        && optionalString('countryCode', 2)
+        && optionalString('city', 100)
+        && optionalString('region', 100)
+        && (!('hour' in incoming()) || (incoming().hour is int && incoming().hour >= 0 && incoming().hour <= 23))
+        && (!('isNewVisitor' in incoming()) || incoming().isNewVisitor is bool);
       allow update, delete: if false;
     }
 
     // Raw actions: append-only, never publicly readable
-    match /atsmaker_actions/{document=**} {
+    match /atsmaker_actions/{actionId} {
       allow read: if false;
-      allow create: if request.resource.data.keys().hasAll(['visitorId', 'action', 'date'])
-        && request.resource.data.action is string;
+      allow create: if incoming().keys().hasAll(['visitorId', 'action', 'date', 'timestamp'])
+        && incoming().keys().hasOnly(['visitorId', 'action', 'details', 'timestamp', 'date'])
+        && incoming().visitorId is string && incoming().visitorId.size() <= 64
+        && incoming().action is string && incoming().action.size() <= 50
+        && incoming().date is string && isDayId(incoming().date)
+        && incoming().timestamp == request.time
+        && (!('details' in incoming()) || (incoming().details is map && incoming().details.size() <= 10));
       allow update, delete: if false;
     }
 
-    // Aggregated daily stats: public read for dashboard, append/merge increments only
-    match /atsmaker_daily_stats/{document=**} {
+    // Aggregated daily stats: public read for dashboard, +0/+1 increments only
+    match /atsmaker_daily_stats/{day} {
       allow read: if true;
-      allow create, update: if request.resource.data.keys().hasAny([
-        'date',
-        'pageViews',
-        'uniqueVisitors',
-        'pdfExports',
-        'docxExports',
-        'resumesCreated',
-        'coverLettersCreated',
-        'jsonExports',
-        'jsonImports'
-      ]);
+      allow create, update: if isDayId(day)
+        && incoming().keys().hasOnly([
+          'date', 'pageViews', 'uniqueVisitors', 'pdfExports', 'docxExports',
+          'resumesCreated', 'coverLettersCreated', 'jsonExports', 'jsonImports'
+        ])
+        // older docs may lack date; when present it must match the doc id
+        && incoming().get('date', day) == day
+        && counterStep('pageViews')
+        && counterStep('uniqueVisitors')
+        && counterStep('pdfExports')
+        && counterStep('docxExports')
+        && counterStep('resumesCreated')
+        && counterStep('coverLettersCreated')
+        && counterStep('jsonExports')
+        && counterStep('jsonImports');
       allow delete: if false;
     }
 
-    // Aggregated country stats: public read for dashboard, append/merge increments only
-    match /atsmaker_countries/{document=**} {
+    // Aggregated country stats: public read for dashboard, +0/+1 increments only
+    match /atsmaker_countries/{countryCode} {
       allow read: if true;
-      allow create, update: if request.resource.data.keys().hasAll([
-        'country',
-        'countryCode',
-        'visits'
-      ]);
+      allow create, update: if countryCode.matches('^[A-Z]{2}$')
+        && incoming().keys().hasAll(['country', 'countryCode', 'visits'])
+        && incoming().keys().hasOnly(['country', 'countryCode', 'visits', 'lastVisit', 'firstVisit'])
+        && incoming().countryCode == countryCode
+        && incoming().country is string && incoming().country.size() <= 100
+        && counterStep('visits')
+        // lastVisit is a server timestamp; it must be this write's time if changed
+        && (!('lastVisit' in incoming())
+            || (resource != null && incoming().lastVisit == resource.data.get('lastVisit', null))
+            || incoming().lastVisit == request.time);
       allow delete: if false;
     }
 

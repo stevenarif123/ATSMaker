@@ -60,7 +60,7 @@ async function getVisitorCountry() {
     if (data && data.country_name) {
       location = {
         country: data.country_name || 'Unknown',
-        countryCode: data.country_code || 'XX',
+        countryCode: (data.country_code || 'XX').toUpperCase(),
         city: data.city || 'Unknown',
         region: data.region || 'Unknown',
       };
@@ -75,7 +75,7 @@ async function getVisitorCountry() {
       if (data && data.countryName) {
         location = {
           country: data.countryName || 'Unknown',
-          countryCode: data.countryCode || 'XX',
+          countryCode: (data.countryCode || 'XX').toUpperCase(),
           city: data.city || 'Unknown',
           region: data.stateProv || 'Unknown',
         };
@@ -241,6 +241,9 @@ export async function trackAction(action, details = {}) {
       await setDoc(
         dailyDocRef,
         {
+          // date is needed for the dashboard's orderBy('date') query when an
+          // action is the first event of the day
+          date: today,
           [actionCountField]: increment(1),
         },
         { merge: true }

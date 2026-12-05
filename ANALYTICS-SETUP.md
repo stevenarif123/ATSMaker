@@ -18,37 +18,25 @@
 ## Langkah 3: Setup Firestore Security Rules
 
 1. Di Firestore Database, klik tab **Rules**
-2. Copy dan paste rules berikut:
-
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /atsmaker_visits/{document=**} {
-      allow read: if true;
-      allow write: if true;
-    }
-    match /atsmaker_daily_stats/{document=**} {
-      allow read: if true;
-      allow write: if true;
-    }
-    match /atsmaker_page_views/{document=**} {
-      allow read: if true;
-      allow write: if true;
-    }
-    match /atsmaker_actions/{document=**} {
-      allow read: if true;
-      allow write: if true;
-    }
-    match /atsmaker_countries/{document=**} {
-      allow read: if true;
-      allow write: if true;
-    }
-  }
-}
-```
-
+2. Copy **seluruh isi** file [`firestore.rules`](firestore.rules) di root project ke editor rules (jangan pakai `allow write: if true`)
 3. Klik **Publish**
+
+Ringkasan isi rules:
+
+| Collection | Publik baca | Publik tulis |
+|------------|-------------|--------------|
+| `atsmaker_visits`, `atsmaker_actions` | Tidak | Hanya tambah dokumen baru dengan field yang dikenal |
+| `atsmaker_daily_stats`, `atsmaker_countries` | Ya (untuk dashboard) | Hanya menaikkan counter 0 atau 1 per tulis; tidak bisa diisi angka bebas, di-reset, atau dihapus |
+| `atsmaker_page_views` | Tidak | Tidak |
+
+### Uji rules di Rules Playground (opsional)
+
+Di tab **Rules**, buka **Rules Playground** lalu coba:
+
+- **Harus ditolak**: `set` ke `atsmaker_daily_stats/2026-12-05` dengan `{"date": "2026-12-05", "pageViews": 999999}`
+- **Harus ditolak**: `delete` ke `atsmaker_countries/ID`
+- **Harus ditolak**: `get` ke dokumen apa saja di `atsmaker_visits`
+- **Harus diizinkan**: `create` ke `atsmaker_daily_stats/2099-01-01` (hari yang belum ada) dengan `{"date": "2099-01-01", "pageViews": 1}`
 
 ## Langkah 4: Dapatkan Firebase Config
 
@@ -134,5 +122,5 @@ Data yang disimpan:
 
 - Visitor ID disimpan di localStorage browser
 - Password admin di-hash di client-side
-- Firestore rules membatasi akses ke collection analytics saja
+- Firestore rules: data mentah kunjungan tidak bisa dibaca publik, dan counter statistik hanya bisa naik 0 atau 1 per tulis
 - Tidak ada autentikasi Firebase yang diperlukan untuk tracking
