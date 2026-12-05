@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useResumeStore } from '../../store/resumeStore';
 import ConfirmModal from '../ui/ConfirmModal';
+import { formatDateRange } from '../../lib/templateMetadata';
 
 function EducationForm({ education, onSave, onCancel }) {
   const {
@@ -144,7 +145,7 @@ function EducationItem({ education, onEdit, onDelete }) {
             {education.location ? ` · ${education.location}` : ''}
           </p>
           <p className="text-xs text-[#4B5563] mt-1 tabular-nums-ui">
-            {education.startDate} – {education.endDate}
+            {formatDateRange(education.startDate, education.endDate, false)}
             {education.gpa && <span className="ml-2">· GPA: {education.gpa}</span>}
           </p>
         </div>

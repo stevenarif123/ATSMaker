@@ -1,4 +1,5 @@
 import { TEMPLATE_CONFIGS } from '../lib/templateConfig';
+import { formatDateRange, formatMonthYear } from '../lib/templateMetadata';
 
 const getFontFamily = (fontId) => {
   return fontId === 'times'
@@ -281,7 +282,7 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
                       {exp.position}
                     </h3>
                     <span style={{ fontSize: '9px', color: colors.textLight }}>
-                      {exp.startDate} – {exp.current ? 'Present' : exp.endDate}
+                      {formatDateRange(exp.startDate, exp.endDate, exp.current)}
                     </span>
                   </div>
                   <div style={{ fontSize: '9px', color: colors.textMuted, fontStyle: 'italic', marginBottom: '2px' }}>
@@ -306,7 +307,7 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
                       {edu.degree}
                     </h3>
                     <span style={{ fontSize: '9px', color: colors.textLight }}>
-                      {edu.startDate} – {edu.endDate}
+                      {formatDateRange(edu.startDate, edu.endDate, false)}
                     </span>
                   </div>
                   <div style={{ fontSize: '9px', color: colors.textMuted }}>
@@ -363,7 +364,7 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
                     <h3 style={{ fontSize: '10px', fontWeight: 'bold', color: colors.textDark, margin: '0' }}>
                       {cert.name}
                     </h3>
-                    {cert.date && <span style={{ fontSize: '8px', color: colors.textLight }}>{cert.date}</span>}
+                    {cert.date && <span style={{ fontSize: '8px', color: colors.textLight }}>{formatMonthYear(cert.date)}</span>}
                   </div>
                   {cert.issuer && <div style={{ fontSize: '9px', color: colors.textMuted }}>{cert.issuer}</div>}
                   {cert.url && (
@@ -527,7 +528,7 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
                     {exp.company} {exp.location && `• ${exp.location}`}
                   </div>
                   <div style={{ fontSize: '9px', color: colors.textLight, marginBottom: '3px' }}>
-                    {exp.startDate} – {exp.current ? 'Present' : exp.endDate}
+                    {formatDateRange(exp.startDate, exp.endDate, exp.current)}
                   </div>
                   {exp.bullets && exp.bullets.length > 0 && renderBulletList(exp.bullets, '9px')}
                 </div>
@@ -551,7 +552,7 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
                     {edu.gpa && ` | GPA: ${edu.gpa}`}
                   </div>
                   <div style={{ fontSize: '9px', color: colors.textLight }}>
-                    {edu.startDate} – {edu.endDate}
+                    {formatDateRange(edu.startDate, edu.endDate, false)}
                   </div>
                 </div>
               ))}
@@ -603,7 +604,7 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
                   </h3>
                   {(cert.issuer || cert.date) && (
                     <div style={{ fontSize: '8px', color: colors.textMuted }}>
-                      {[cert.issuer, cert.date].filter(Boolean).join(' • ')}
+                      {[cert.issuer, formatMonthYear(cert.date)].filter(Boolean).join(' • ')}
                     </div>
                   )}
                   {cert.url && (
@@ -710,7 +711,7 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                   <h3 style={{ fontSize: '11px', fontWeight: 'bold', color: colors.textDark }}>{exp.position}</h3>
                   <span style={{ fontSize: '10px', color: colors.textLight }}>
-                    {exp.startDate} – {exp.current ? 'Present' : exp.endDate}
+                    {formatDateRange(exp.startDate, exp.endDate, exp.current)}
                   </span>
                 </div>
                 <div style={{ fontSize: '10px', color: colors.textMuted, fontStyle: 'italic', marginBottom: '4px' }}>
@@ -733,7 +734,7 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                   <h3 style={{ fontSize: '11px', fontWeight: 'bold', color: colors.textDark }}>{edu.degree}</h3>
                   <span style={{ fontSize: '10px', color: colors.textLight }}>
-                    {edu.startDate} – {edu.endDate}
+                    {formatDateRange(edu.startDate, edu.endDate, false)}
                   </span>
                 </div>
                 <div style={{ fontSize: '10px', color: colors.textMuted }}>
@@ -802,7 +803,7 @@ export default function ResumePreview({ id, data, template = 'classic' }) {
               <div key={cert.id || certIndex} style={{ marginBottom: certIndex < certifications.length - 1 ? '6px' : '0' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
                   <h3 style={{ fontSize: '10px', fontWeight: 'bold', color: colors.textDark }}>{cert.name}</h3>
-                  {cert.date && <span style={{ fontSize: '9px', color: colors.textLight }}>{cert.date}</span>}
+                  {cert.date && <span style={{ fontSize: '9px', color: colors.textLight }}>{formatMonthYear(cert.date)}</span>}
                 </div>
                 {cert.issuer && <div style={{ fontSize: '9px', color: colors.textMuted }}>{cert.issuer}</div>}
                 {cert.url && (

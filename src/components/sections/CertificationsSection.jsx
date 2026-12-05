@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useResumeStore } from '../../store/resumeStore';
 import ConfirmModal from '../ui/ConfirmModal';
+import { formatMonthYear } from '../../lib/templateMetadata';
 
 export default function CertificationsSection({ certifications }) {
   const [editingId, setEditingId] = useState(null);
@@ -142,7 +143,7 @@ export default function CertificationsSection({ certifications }) {
                 <div className="flex-1 min-w-0">
                   <h3 className="font-semibold text-[#14171F]">{cert.name}</h3>
                   {cert.issuer && <p className="text-sm text-[#4B5563]">{cert.issuer}</p>}
-                  {cert.date && <p className="text-xs text-[#4B5563] mt-1 tabular-nums-ui">{cert.date}</p>}
+                  {cert.date && <p className="text-xs text-[#4B5563] mt-1 tabular-nums-ui">{formatMonthYear(cert.date)}</p>}
                   {cert.url && (
                     <a
                       href={cert.url}

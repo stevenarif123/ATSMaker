@@ -1,5 +1,5 @@
 ﻿import { Document, Packer, Paragraph, TextRun, HeadingLevel, AlignmentType, convertInchesToTwip, BorderStyle } from 'docx';
-import { normalizeText, formatDateRange, generateFilename, formatLocalDate } from './templateMetadata.js';
+import { normalizeText, formatDateRange, formatMonthYear, generateFilename, formatLocalDate } from './templateMetadata.js';
 import { TEMPLATE_CONFIGS } from './templateConfig.js';
 import { trackAction, ACTIONS } from './analytics';
 
@@ -385,7 +385,7 @@ export const exportToDOCX = async (element, filename = 'resume.docx', resumeData
         if (cert.date) {
           certChildren.push(
             new TextRun({
-              text: `\t${cert.date}`,
+              text: `\t${formatMonthYear(cert.date)}`,
               color: textMutedHex,
               size: 20,
             })
