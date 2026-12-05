@@ -6,6 +6,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useResumeStore } from '../../store/resumeStore';
 import ConfirmModal from '../ui/ConfirmModal';
+import { formatDateRange } from '../../lib/templateMetadata';
 
 function SortableExperienceItem({ experience, onEdit, onDelete }) {
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
@@ -42,7 +43,7 @@ function SortableExperienceItem({ experience, onEdit, onDelete }) {
                 {experience.location ? ` · ${experience.location}` : ''}
               </p>
               <p className="text-xs text-[#4B5563] mt-1 tabular-nums-ui">
-                {experience.startDate} – {experience.current ? 'Present' : experience.endDate}
+                {formatDateRange(experience.startDate, experience.endDate, experience.current)}
               </p>
             </div>
 

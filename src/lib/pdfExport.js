@@ -1,5 +1,5 @@
 import jsPDF from 'jspdf';
-import { normalizeText, generateFilename, formatDateRange, formatLocalDate } from './templateMetadata.js';
+import { normalizeText, generateFilename, formatDateRange, formatMonthYear, formatLocalDate } from './templateMetadata.js';
 import { TEMPLATE_CONFIGS } from './templateConfig';
 import { trackAction, ACTIONS } from './analytics';
 
@@ -17,6 +17,39 @@ const formatUrl = (url, type) => {
   if (type === 'linkedin') return `https://linkedin.com/in/${url}`;
   if (type === 'github') return `https://github.com/${url}`;
   return `https://${url}`;
+};
+
+// A4 is the resume standard outside North America (including Indonesia).
+const PAGE_FORMAT = 'a4';
+
+const createPdf = () =>
+  new jsPDF({
+    orientation: 'portrait',
+    unit: 'pt',
+    format: PAGE_FORMAT,
+  });
+
+// Document properties show up as the title in PDF viewers and some ATS
+// previews; without them the producer string ("jsPDF") is all there is.
+const setDocumentInfo = (pdf, { fullName, kind, subject }) => {
+  const name = (fullName || '').trim();
+  pdf.setProperties({
+    title: name ? `${name} - ${kind}` : kind,
+    subject: subject || kind,
+    author: name,
+    creator: 'ATS Maker',
+  });
+  pdf.setLanguage('en-US');
+};
+
+// Make an email address that is already drawn clickable, without changing
+// how it looks. (x, baselineY) is where the drawn text starts; drawnText is
+// the email itself, or one wrapped line of it in narrow sidebars.
+const addMailtoLink = (pdf, email, x, baselineY, fontSize, drawnText = email) => {
+  if (!email) return;
+  pdf.link(x, baselineY - fontSize * 0.8, pdf.getTextWidth(drawnText), fontSize, {
+    url: `mailto:${email}`,
+  });
 };
 
 // Convert template config to colors object for PDF generation
@@ -66,11 +99,8 @@ export const exportToPDF = async (element, filename = 'resume.pdf', resumeData) 
     const { personalInfo = {}, template = 'classic' } = resumeData;
     const config = getTemplateConfig(template);
 
-    const pdf = new jsPDF({
-      orientation: 'portrait',
-      unit: 'pt',
-      format: 'letter',
-    });
+    const pdf = createPdf();
+    setDocumentInfo(pdf, { fullName: personalInfo.fullName, kind: 'Resume' });
 
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
@@ -232,6 +262,7 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
     wrapText(val, sidebarContentWidth, 8).forEach((line) => {
       checkSidebarPageOverflow(10);
       pdf.text(line, padding, sidebarY);
+      if (val === personalInfo.email) addMailtoLink(pdf, val, padding, sidebarY, 8, line);
       sidebarY += 10;
     });
   });
@@ -461,8 +492,9 @@ const renderSidebarLayout = (pdf, resumeData, config, pageWidth, pageHeight) => 
       if (cert.date) {
         pdf.setFont(config.fontFamily, 'normal');
         pdf.setTextColor(...config.textLight);
-        const dateWidth = pdf.getTextWidth(cert.date);
-        pdf.text(cert.date, sidebarWidth + mainWidth - padding - dateWidth, mainY);
+        const certDate = formatMonthYear(cert.date);
+        const dateWidth = pdf.getTextWidth(certDate);
+        pdf.text(certDate, sidebarWidth + mainWidth - padding - dateWidth, mainY);
       }
       mainY += 11;
 
@@ -664,6 +696,7 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
     wrapText(val, leftContentWidth, 8).forEach((line) => {
       checkLeftPageOverflow(10);
       pdf.text(line, padding, leftY);
+      if (val === personalInfo.email) addMailtoLink(pdf, val, padding, leftY, 8, line);
       leftY += 10;
     });
   });
@@ -897,7 +930,7 @@ const renderTwoColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight) =
         pdf.setFont(config.fontFamily, 'normal');
         pdf.setFontSize(8);
         pdf.setTextColor(...config.textMuted);
-        pdf.text([cert.issuer, cert.date].filter(Boolean).join(' \u2022 '), rightX, rightY);
+        pdf.text([cert.issuer, formatMonthYear(cert.date)].filter(Boolean).join(' \u2022 '), rightX, rightY);
         rightY += 10;
       }
 
@@ -1048,7 +1081,11 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
   if (personalInfo.location) contactParts.push(personalInfo.location);
 
   if (contactParts.length > 0) {
-    pdf.text(contactParts.join('  |  '), nameX, y, { align: nameAlign });
+    const contactLine = contactParts.join('  |  ');
+    pdf.text(contactLine, nameX, y, { align: nameAlign });
+    // email is always first on the line when present
+    const lineStartX = nameAlign === 'center' ? nameX - pdf.getTextWidth(contactLine) / 2 : nameX;
+    addMailtoLink(pdf, personalInfo.email, lineStartX, y, 10);
     y += 14;
   }
 
@@ -1272,7 +1309,7 @@ const renderSingleColumnLayout = (pdf, resumeData, config, pageWidth, pageHeight
       if (cert.date) {
         pdf.setFont(config.fontFamily, 'normal');
         pdf.setTextColor(...config.textLight);
-        pdf.text(cert.date, pageWidth - marginRight, y, { align: 'right' });
+        pdf.text(formatMonthYear(cert.date), pageWidth - marginRight, y, { align: 'right' });
       }
       y += 12;
 
@@ -1437,10 +1474,11 @@ export const exportCoverLetterToPDF = async (
     const template = coverLetterData.templateId || 'formal';
     const templateConfig = COVER_LETTER_TEMPLATE_STYLES[template] || COVER_LETTER_TEMPLATE_STYLES.formal;
 
-    const pdf = new jsPDF({
-      orientation: 'portrait',
-      unit: 'pt',
-      format: 'letter',
+    const pdf = createPdf();
+    setDocumentInfo(pdf, {
+      fullName: personalInfo.fullName,
+      kind: 'Cover Letter',
+      subject: coverLetterData.company ? `Cover Letter - ${coverLetterData.company}` : '',
     });
 
     const pageWidth = pdf.internal.pageSize.getWidth();
@@ -1487,7 +1525,11 @@ export const exportCoverLetterToPDF = async (
     if (contactInfo.length > 0) {
       pdf.setFontSize(9);
       pdf.setTextColor(80, 80, 80);
-      pdf.text(contactInfo.join(' | '), headerX, y, { align });
+      const contactLine = contactInfo.join(' | ');
+      pdf.text(contactLine, headerX, y, { align });
+      // email is always first on the line when present
+      const lineStartX = align === 'center' ? headerX - pdf.getTextWidth(contactLine) / 2 : headerX;
+      addMailtoLink(pdf, personalInfo.email, lineStartX, y, 9);
       y += 12;
     }
 

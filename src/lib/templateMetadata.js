@@ -6,11 +6,25 @@ export const normalizeText = (text) => {
   return text.replace(/\n+/g, ' ').replace(/\s+/g, ' ').trim();
 };
 
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+// Month inputs store "YYYY-MM"; resumes and ATS parsers expect "Apr 2022".
+// Full dates ("YYYY-MM-DD") are shown as month and year too. Anything else
+// (a bare year, or free text from older data) is kept as typed.
+export const formatMonthYear = (value) => {
+  const text = String(value || '').trim();
+  const match = text.match(/^(\d{4})-(\d{2})(?:-\d{2})?$/);
+  if (!match) return text;
+  const month = MONTHS[Number(match[2]) - 1];
+  return month ? `${month} ${match[1]}` : text;
+};
+
 // Helper to format date range
 export const formatDateRange = (startDate, endDate, isCurrent) => {
-  const start = startDate || '';
-  const end = isCurrent ? 'Present' : (endDate || '');
-  return `${start} – ${end}`;
+  const start = formatMonthYear(startDate);
+  const end = isCurrent ? 'Present' : formatMonthYear(endDate);
+  if (start && end) return `${start} – ${end}`;
+  return start || end;
 };
 
 // Helper to format location
