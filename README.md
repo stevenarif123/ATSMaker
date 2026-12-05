@@ -1,359 +1,147 @@
-# ATS Resume Maker (Build with cto.new and Claude Opus 4.5)
-
-**A free, modern, and easy-to-use ATS-friendly resume builder**
-
-ATS Resume Maker is a web application designed to help you create the perfect resume optimized for Applicant Tracking Systems (ATS). Built with modern technology, it provides an exceptional user experience with real-time editing, multiple template choices, and advanced features to maximize your chances in the recruitment process.
-
-🔗 **[Try Live Demo →](https://stevenarif.my.id/atsmaker/)**
-
-## 📸 Screenshots
-
-### Landing Page
-![Landing Page](screenshoot/landingpage.jpg)
-
-### Resume Builder
-![Resume Builder](screenshoot/builder.jpg)
-
-### Cover Letter
-![Cover Letter](screenshoot/coverletter.jpg)
-
-## 🚀 Key Features
-
-### Editor & Preview
-- **Live Preview**: See your resume update in real-time as you type
-- **Zoom Controls**: Adjust preview size from 25% to 100% for comfortable viewing
-- **Responsive Layout**: 60% editor, 40% preview for optimal workflow
-- **Auto-Save**: All changes automatically saved to browser storage
-
-### Complete Resume Sections
-- **Personal Information**: Name, email, phone, location, professional summary
-- **Work Experience**: Position, company, dates, bullet points with drag-and-drop reordering
-- **Education**: Degree, school/university, dates, and GPA
-- **Skills**: List your abilities with bullet separators
-- **Projects**: Showcase projects with descriptions, technologies, and active URLs
-- **Certifications**: Certification names, issuing organizations, dates, and verification links
-- **Languages**: Languages spoken with proficiency levels
-- **Links**: Portfolio, Dribbble, Behance, Medium, or other social links
-
-### Templates & Customization
-- **4 Professional Templates**:
-  - **Classic**: Centered header with underline sections (traditional style)
-  - **Modern**: Left-aligned header with color bar sections and blue accent
-  - **Professional**: Boxed sections with green accent for professional impression
-  - **Minimal**: Clean design without borders for minimalist look
-- **Unique Styling**: Each template has distinct section styles and bullet styles
-
-### Export & Import
-- **PDF Export**: Generate compact ATS-friendly PDFs (50-150KB) with selectable text
-- **DOCX Export**: Export resume and cover letter as properly formatted Word documents
-- **JSON Export**: Backup your resume data in JSON format
-- **JSON Import**: Restore or transfer resume data from previous exports
-- **Clickable Links**: All URLs in the PDF are clickable
-
-### Advanced Features
-- **Drag & Drop**: Easily reorder work experience entries
-- **Form Validation**: Strict input validation for quality data
-- **Offline Support**: Works 100% offline without internet connection
-- **PWA Ready**: Can be installed as a standalone application
-- **Responsive Design**: Works on desktop, tablet, and mobile devices
-- **Multiple Resume Versions**: Save and manage different resume versions with version history
-- **Integrated Cover Letter Builder**: Create, manage, and export professional cover letters with multiple templates
-- **ATS Score Analysis**: Real-time ATS compatibility scoring with actionable feedback for optimization
-
-## 📋 How to Use
-
-### 1. Starting a New Resume
-
-When you first open the application, you'll see an empty layout with tabs for each resume section.
-
-### 2. Personal Information Tab
-
-**Fill in your personal details:**
-- **Full Name**: Your complete name (appears as the header)
-- **Email**: Your contact email
-- **Phone**: Your phone number
-- **Location**: City/country of residence
-- **Professional Summary**: A brief summary of your career (2-3 lines about experience & goals)
-- **LinkedIn**: LinkedIn username or URL (optional)
-- **GitHub**: GitHub username or URL (optional)
-
-**Tips:**
-- Keep your professional summary concise yet impactful
-- LinkedIn & GitHub are displayed as links in the resume header
-
-### 3. Experience Tab
-
-**Add your work experience:**
-- **Position**: Your job title/position
-- **Company**: Company name
-- **Location**: City/country (optional)
-- **Start Date**: Month/year started (format: Jan 2020)
-- **Current**: Check if you still work there
-- **End Date**: End date (auto-populated if not "Current")
-- **Bullets**: Achievements/responsibilities as bullet points
-
-**Adding Bullet Points:**
-- Click "Add Bullet" to add a new bullet point
-- Write specific and measurable achievements
-- Use action verbs like "Developed", "Implemented", "Led", etc.
-- Highlight impact with results/metrics (e.g., "Increased sales by 25%")
-
-**Reordering Experience:**
-- Drag and drop to change the order
-- Usually: most recent to oldest
-
-**Bullet Point Writing Tips:**
-- Format: [Action Verb] [Task] [Result/Impact]
-- Example: "Led team of 5 developers to deliver project 2 weeks ahead of schedule"
-- Avoid pronouns like "I", "We", "The"
-- Keep each bullet clear and relevant to your target position
-
-### 4. Education Tab
-
-**Add your education history:**
-- **Degree**: Your degree (Bachelor's, Master's, Diploma, etc.)
-- **School**: Education institution name
-- **Location**: City/country (optional)
-- **Start Date**: Year you started
-- **End Date**: Year you graduated
-- **GPA**: Grade Point Average (optional, only if > 3.5)
+# ATS Maker
 
-**Tips:**
-- List from highest to lowest degree
-- Only include GPA if it's above 3.5
-- You can add multiple education entries
-
-### 5. Skills Tab
-
-**List your skills:**
-- Click "Add Skill" to add a new skill
-- Type the skill name (e.g., React, Python, Project Management, etc.)
-- Skills appear in one line with bullet separators
-
-**Tips:**
-- Prioritize skills relevant to the job posting
-- Mix technical skills (React, Python, SQL) with soft skills (Communication, Leadership)
-- 10-15 skills is usually enough
-- Order from strongest to less strong
-
-### 6. Projects Tab
-
-**Showcase your projects:**
-- **Project Name**: Clear project name
-- **Description**: Brief description of what you built (2-3 lines)
-- **Project URL**: Link to live project, repository, or portfolio
-- **Technologies**: Technologies/tools used (comma-separated)
-
-**Tips:**
-- Select 3-5 best projects relevant to the position
-- URLs become active links in the PDF
-- Technologies are displayed in small italic format for reference
-
-### 7. Certifications Tab
-
-**Add professional certifications:**
-- **Certification Name**: Certification name (e.g., AWS Solutions Architect)
-- **Issuer**: Organization that issued the certificate
-- **Date**: Date obtained
-- **URL**: Certificate verification link (optional)
-
-**Tips:**
-- Only include relevant and valid certifications
-- Certificate URLs become "View Certificate" links in the PDF
-- Certifications show your commitment to continuous learning
-
-### 8. Languages Tab
-
-**List languages you speak:**
-- **Language Name**: Language name
-- **Proficiency Level**: Choose from Native, Fluent, Intermediate, Basic
-
-**Tips:**
-- Don't list languages you're not proficient in
-- Clear levels help employers evaluate your communication ability
-
-### 9. Links Tab
-
-**Add portfolio and other social media links:**
-- **Label**: Link name (Portfolio, Dribbble, Medium, Twitter, etc.)
-- **URL**: Full URL
-
-**Quick Add Presets:**
-- Portfolio, Dribbble, Behance, Medium, Twitter/X, Stack Overflow
-
-**Tips:**
-- Very useful if you're not a developer (designers, writers, content creators)
-- Make sure links are active and show your best work
-- Portfolio links are highly valued by employers for creative roles
-
-## 🎨 Template Selection
-
-Click the **"Template"** button in the preview panel to choose a resume style:
-
-1. **Classic** - Formal and traditional, ideal for corporate/finance roles
-2. **Modern** - Contemporary with blue accent, perfect for tech/startup companies
-3. **Professional** - Balanced with green accent, suitable for general roles
-4. **Minimal** - Clean and minimalist, great for creative/design positions
-
-Each template includes:
-- Unique section title styling
-- Distinctive bullet point style
-- Consistent color scheme
-
-## 🔍 Preview & Zoom
-
-**Using the Preview:**
-- Live preview shows your resume in real-time
-- Scroll through preview to see the entire page
-
-**Zoom Controls:**
-- Use +/- buttons to zoom (25% - 100%)
-- Zoom helps you read and check formatting
-- Preview scales to actual size
-
-## 💾 Saving & Exporting
-
-### Auto-Save
-- The application automatically saves every change to browser storage
-- Your data is stored locally on your device, not on a server
-
-### Export PDF
-1. Click the **"Export PDF"** button in the header
-2. PDF downloads to your device as: `[Your Name].pdf`
-3. File size is 50-150KB (small and efficient)
-4. PDF is ready to send to recruiters or apply to job portals
-
-**PDF Features:**
-- ATS-friendly format with selectable text
-- All URLs are active clickable links
-- Times New Roman font (ATS standard)
-- Responsive to your selected template
-
-### Export JSON
-1. Click the **"Save"** button in the header
-2. JSON file downloads as: `[Your Name].json`
-3. Use for backup or data sharing
-
-### Import JSON
-1. Click the **"Import"** button in the header
-2. Select a JSON file from your device
-3. Data will load and replace current resume
-
-## ⚙️ Usage Tips
-
-### ATS Optimization
-- **Use standard section titles**: Experience, Education, Skills, Projects, etc.
-- **Avoid special formatting**: Graphics, charts, and fancy formatting can't be read by ATS
-- **Clean layout**: Consistent spacing makes parsing easier
-- **Standard fonts**: Templates use Times New Roman which is ATS-friendly
-
-### Effective Writing
-- **Action Verbs**: Developed, Implemented, Led, Managed, Created, Designed
-- **Quantify Results**: "Increased efficiency by 40%" is better than "Improved"
-- **Tailor to job**: Adjust bullet points based on job description
-- **Relevance only**: Include only what's relevant to the position
-
-### Best Practices
-1. **One page for junior roles**, maximum 2 pages for senior positions
-2. **Recency matters**: Most recent experience is most important
-3. **Customization**: Create different versions for different industries
-4. **Proofreading**: Double-check for typos and formatting before submitting
-5. **Testing**: Download PDF and open in various browsers/devices
-
-## 🔐 Privacy & Data
-
-- **100% Offline**: All data stored on your device, not in the cloud
-- **No Tracking**: No analytics or user tracking
-- **No Account Required**: No login or account creation needed
-- **Browser Storage**: Data is lost if you clear browser cache (export to backup)
-
-## 📱 Mobile & Tablet
-
-- **Responsive Design**: Works on all screen sizes
-- **Touch Friendly**: Buttons and inputs optimized for touch
-- **Preview Toggle**: On mobile, toggle preview with "Preview" button
-- **Layout Adjustment**: On mobile, editor and preview alternate
-
-## 🛠️ Tech Stack
-
-| Component | Technology |
-|-----------|------------|
-| Framework | Next.js 16.0.7 with React 19.2.0 |
-| Styling | Tailwind CSS v4 (alpha) |
-| State Management | Zustand + persist middleware |
-| Form Handling | react-hook-form |
-| PDF Generation | jsPDF (text-based rendering) |
-| Drag & Drop | @dnd-kit/core & sortable |
-| Font | Times New Roman (ATS standard) |
-
-## 🚀 Development & Deployment
-
-### Prerequisites
-- Node.js 18+
-- npm or yarn
-
-### Installation
+**A free, offline-first resume and cover letter builder that produces ATS-friendly PDFs and Word files.**
+
+ATS Maker runs entirely in your browser. You fill in your details, see the result live in one of 14 templates, check an ATS score against a job description, and export to PDF, DOCX or JSON. Your resume data never leaves your device.
+
+🔗 **[Open the live app →](https://stevenarif.my.id/apps/atsmaker/)**
+
+🇮🇩 Versi Bahasa Indonesia: [README.ID.md](README.ID.md)
+
+## Screenshots
+
+| Landing page | Resume builder | Cover letter |
+|---|---|---|
+| ![Landing page](screenshoot/landingpage.jpg) | ![Resume builder](screenshoot/builder.jpg) | ![Cover letter](screenshoot/coverletter.jpg) |
+
+## Features
+
+### Resume builder
+- **Live preview** that updates as you type, with zoom from 30% to 100%
+- **Sections**: personal info and summary, experience (drag to reorder), education, skills, projects, certifications, languages, links, and your own **custom sections**
+- **Multiple versions**: keep separate resumes per role, then create, duplicate, rename, switch or delete them
+- **Sample resume**: load a filled-in example from the menu to see how a finished resume looks
+- **Auto-save** to browser storage on every change
+
+### 14 templates in 5 categories
+
+| Category | Templates | Layout |
+|---|---|---|
+| Professional | Classic, Professional | Single column, Times |
+| Contemporary | Modern, Minimal | Single column, Helvetica |
+| Creative | Red Accent, Purple Accent, Rose Modern | Single column, Helvetica |
+| Compact | Orange Compact, Indigo Modern, Emerald Compact, Amber Compact | Two columns |
+| Sidebar | Teal Sidebar, Slate Sidebar, Cyan Sidebar | Sidebar |
+
+### ATS score
+A rule-based score out of 100, recalculated as you edit:
+
+| Category | Points | What it checks |
+|---|---|---|
+| Section completeness | 20 | Contact details, summary and core sections are filled in |
+| Bullet depth | 25 | Bullet count and length, action verbs, measurable results |
+| Formatting safety | 20 | No emojis, box-drawing or decorative symbols, no special characters in your name |
+| Experience relevance | 20 | Recent roles (last 5 years) with detailed descriptions |
+| Length | 15 | Number of filled sections and total amount of text |
+
+Paste a job description to get a **keyword match rate** and a list of missing keywords. The panel shows up to 10 concrete recommendations.
+
+### Cover letter builder
+- Three templates: **Formal**, **Modern**, **Minimal**
+- Reuses the name and contact details from your active resume
+- Create, duplicate, import and export cover letters, just like resumes
+
+### Export and backup
+- **PDF**: generated as real text with jsPDF (not a screenshot), so ATS systems can read it and links stay clickable
+- **DOCX**: editable Word documents for both resumes and cover letters
+- **JSON**: back up your data or move it to another browser, then import it again
+
+### Offline and installable
+- Editing, preview, scoring and export all run locally, so the app keeps working if your connection drops while it's open. Opening the app for the first time while offline isn't supported yet.
+- Installable as a PWA on desktop and mobile
+
+## Privacy
+
+- Resume and cover letter content is stored only in your browser's `localStorage`. There's no account and no server-side copy.
+- Clearing browser data deletes your resumes, so **export a JSON backup regularly**.
+- If Firebase is configured, the app records **anonymous usage statistics**: page visits, export counts, device type, and an approximate location (country and city, looked up from your IP address). Resume content is never sent. See [ANALYTICS-SETUP.md](ANALYTICS-SETUP.md).
+
+## Tech stack
+
+| Area | Technology |
+|---|---|
+| Framework | Next.js 16 (App Router, static export) with React 19 |
+| Styling | Tailwind CSS 4 with daisyUI 5 |
+| State | Zustand 5 with `persist` middleware (`localStorage`) |
+| Forms | react-hook-form |
+| Drag and drop | @dnd-kit |
+| PDF | jsPDF (text-based rendering) |
+| Word | docx |
+| Analytics (optional) | Firebase Firestore |
+
+## Getting started
+
+Requirements: Node.js 20 or newer and npm.
 
 ```bash
-# Clone repository
 git clone https://github.com/stevenarif123/ATSMaker.git
 cd ATSMaker
-
-# Install dependencies
 npm install
-
-# Start development server
 npm run dev
-
-# Build for production
-npm run build
 ```
 
-### Development
-```bash
-npm run dev
-# Open http://localhost:3000
+Open <http://localhost:3000/apps/atsmaker>. The app is served under the `/apps/atsmaker` base path, including in development.
+
+### Scripts
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build` | Build the static site into `out/` and copy `.htaccess` into it |
+| `npm run lint` | Run ESLint |
+
+### Optional: analytics and admin dashboard
+
+Copy `.env.example` to `.env.local` and fill in your Firebase project values. Without it, analytics is switched off and the app works normally. Full setup, including the Firestore security rules in [`firestore.rules`](firestore.rules), is in [ANALYTICS-SETUP.md](ANALYTICS-SETUP.md). The dashboard is at `/apps/atsmaker/admin`.
+
+## Deployment (Apache / Hostinger)
+
+`next build` produces a fully static site in `out/` (`output: 'export'`), so no Node server is needed.
+
+1. Run `npm run build`.
+2. Upload the contents of `out/` to `public_html/apps/atsmaker/` on your host.
+3. Make sure `out/.htaccess` was uploaded too. The `postbuild` script copies it from `public/.htaccess`.
+
+The `.htaccess` maps clean URLs like `/apps/atsmaker/builder` to the exported `builder.html`:
+
+```apache
+RewriteEngine On
+RewriteBase /apps/atsmaker/
+Options +FollowSymLinks -MultiViews -Indexes
+
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{DOCUMENT_ROOT}/apps/atsmaker/$1.html -f
+RewriteRule ^(.*)/?$ $1.html [L]
+
+ErrorDocument 404 /apps/atsmaker/404.html
 ```
 
-### Production Build
-```bash
-npm run build
-npm run start
-```
+**Deploying to a different path?** Change `basePath` in `next.config.js`, then update the same path in `public/.htaccess`, `public/manifest.json`, `public/sw.js`, the icon and manifest URLs in `src/app/layout.tsx`, and the service worker URL in `src/lib/use-service-worker.ts`.
 
-## 🎯 Future Roadmap
+> The `postbuild` script uses the Windows `copy` command. On macOS or Linux, copy `public/.htaccess` to `out/.htaccess` yourself after building.
 
-Features that could be added in the future:
-- [ ] Spell checker & grammar suggestions
-- [ ] Export to Google Docs format
-- [ ] Collaboration features (share & edit together)
-- [ ] Enhanced template library with more professional designs
-- [ ] Resume parsing from PDF/TXT files
-- [ ] Interview preparation tools
+## Tips for an ATS-friendly resume
 
-## 💡 Tips to Get Hired
+- Use standard section names (Experience, Education, Skills) and keep the layout simple.
+- Start bullets with an action verb and add a measurable result, for example: "Led a team of 5 to ship the project 2 weeks early".
+- Tailor each resume to the job: paste the job description and work through the missing keywords.
+- Keep it to one page for junior roles and at most two for senior roles.
+- Open the exported PDF and check that you can select the text before you send it.
 
-1. **Customize for each application**: Tailor your resume to each job description
-2. **Use keywords**: Incorporate keywords from the job posting
-3. **Highlight achievements**: Focus on results, not just tasks
-4. **Keep it concise**: Recruiters spend an average of 6 seconds per resume
-5. **Proofread**: Typos can lead to automatic rejection
-6. **Use strong verbs**: Action verbs are more impactful than passive voice
+## Contributing
 
-## 📞 Support & Feedback
+Bug reports and pull requests are welcome. Open an issue on [GitHub](https://github.com/stevenarif123/ATSMaker/issues) or send a pull request.
 
-If you find bugs or have suggestions, please open an issue or pull request on the repository.
+## License
 
-## 📄 License
-
-This project is open source and available under the [MIT License](LICENSE).
-
----
-
-**Happy job hunting! 🎉**
-
-Built to help you land your dream job with an optimized, ATS-friendly resume.
-
----
-
-**For Indonesian version, see [README.ID.md](README.ID.md)**
+Released under the [MIT License](LICENSE). © 2025–2026 Steven Arif
