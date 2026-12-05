@@ -1,4 +1,4 @@
-# ATS Maker
+# ATS Resume Maker
 
 **Pembuat resume dan cover letter gratis, bisa dipakai offline, dan menghasilkan PDF serta file Word yang ramah ATS.**
 
@@ -141,6 +141,16 @@ ErrorDocument 404 /apps/atsmaker/404.html
 ## Kontribusi
 
 Laporan bug dan pull request sangat diterima. Buka issue di [GitHub](https://github.com/stevenarif123/ATSMaker/issues) atau kirim pull request.
+
+## Kredit
+
+- **Steven Arif**: pembuat dan pengelola.
+- **cto.new dan Claude Opus 4.5**: membangun versi pertama aplikasi ini.
+- **Claude Opus 5.5** (lewat Claude Code): melanjutkan pengembangan, antara lain
+  - security rules Firestore yang lebih ketat, sehingga counter analytics tidak bisa dipalsukan atau di-reset
+  - perbaikan analytics, supaya hari yang diawali dengan ekspor tetap muncul di dashboard
+  - README ini, ditulis ulang sesuai kondisi aplikasi sekarang
+  - perbaikan ekspor PDF: kertas A4, tanggal yang mudah dibaca ("Apr 2022 – Present"), judul dan penulis dokumen, serta email yang bisa diklik
 
 ## Lisensi
 

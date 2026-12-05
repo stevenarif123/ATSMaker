@@ -1,4 +1,4 @@
-# ATS Maker
+# ATS Resume Maker (Build with cto.new and Claude Opus 4.5)
 
 **A free, offline-first resume and cover letter builder that produces ATS-friendly PDFs and Word files.**
 
@@ -141,6 +141,16 @@ ErrorDocument 404 /apps/atsmaker/404.html
 ## Contributing
 
 Bug reports and pull requests are welcome. Open an issue on [GitHub](https://github.com/stevenarif123/ATSMaker/issues) or send a pull request.
+
+## Credits
+
+- **Steven Arif**: creator and maintainer.
+- **cto.new and Claude Opus 4.5**: built the first version of the app.
+- **Claude Opus 5.5** (via Claude Code): continued development, including
+  - tighter Firestore security rules so analytics counters can't be forged or reset
+  - an analytics fix so days that start with an export still show up in the dashboard
+  - these README files, rewritten to match the current app
+  - PDF export improvements: A4 paper, readable dates ("Apr 2022 – Present"), document title and author, and a clickable email
 
 ## License
 
