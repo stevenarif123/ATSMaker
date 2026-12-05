@@ -144,7 +144,7 @@ Laporan bug dan pull request sangat diterima. Buka issue di [GitHub](https://git
 
 ## Kredit
 
-- **Steven Arif**: pembuat dan pengelola.
+- **Hermanto Steven Lisu Allo Arif**: pembuat dan pengelola.
 - **cto.new dan Claude Opus 4.5**: membangun versi pertama aplikasi ini.
 - **Claude Opus 5.5** (lewat Claude Code): melanjutkan pengembangan, antara lain
   - security rules Firestore yang lebih ketat, sehingga counter analytics tidak bisa dipalsukan atau di-reset
@@ -154,4 +154,4 @@ Laporan bug dan pull request sangat diterima. Buka issue di [GitHub](https://git
 
 ## Lisensi
 
-Dirilis di bawah [Lisensi MIT](LICENSE). © 2025–2026 Steven Arif
+Dirilis di bawah [Lisensi MIT](LICENSE). © 2026 Hermanto Steven Lisu Allo Arif

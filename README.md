@@ -144,7 +144,7 @@ Bug reports and pull requests are welcome. Open an issue on [GitHub](https://git
 
 ## Credits
 
-- **Steven Arif**: creator and maintainer.
+- **Hermanto Steven Lisu Allo Arif**: creator and maintainer.
 - **cto.new and Claude Opus 4.5**: built the first version of the app.
 - **Claude Opus 5.5** (via Claude Code): continued development, including
   - tighter Firestore security rules so analytics counters can't be forged or reset
@@ -154,4 +154,4 @@ Bug reports and pull requests are welcome. Open an issue on [GitHub](https://git
 
 ## License
 
-Released under the [MIT License](LICENSE). © 2025–2026 Steven Arif
+Released under the [MIT License](LICENSE). © 2026 Hermanto Steven Lisu Allo Arif
